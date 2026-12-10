@@ -128,7 +128,7 @@ describe("v0.6.4 Part A: the board-room simplification", () => {
     const result = computeModel(demo);
     const deck = deckSlides(demo, result, { startYear: null, entryUnit: "ones" });
     expect((deck.slides[7].tiles ?? []).map((t) => t.label)).toEqual(["Total cost", "Total collected", "Net gain", "Achieved IRR", "NPV at WACC", "Payback (nominal)"]);
-    expect(deck.slides[7].verdict).toBe(`Target met — net gain ${deckMoneyForDisplay(result.netGain, "SEK", "ones")}.`);
+    expect(deck.slides[7].verdict).toBe(`Target met — the solved structure meets the target by construction; net gain ${deckMoneyForDisplay(result.netGain, "SEK", "ones")}.`); // v0.6.24 Task B: solve basis
     expect(deck.slides[7].insights).toBeUndefined();
   });
 

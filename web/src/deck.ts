@@ -620,8 +620,11 @@ export function deckSlides(
   }
   let verdict: string | undefined;
   if (result.financing === null) {
+    // v0.6.24 Task B: on the solve basis the verdict states the by-construction guarantee.
     verdict = result.goalMet
-      ? `Target met — net gain ${money(result.netGain)}.`
+      ? result.goalBasis === "solve"
+        ? `Target met — the solved structure meets the target by construction; net gain ${money(result.netGain)}.`
+        : `Target met — net gain ${money(result.netGain)}.`
       : `Target missed — net gain ${money(result.netGain)}.`;
   } else {
     const eq = result.financing.equity;

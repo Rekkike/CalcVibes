@@ -1,5 +1,5 @@
 import type { ModelResult } from "../../../core/src/types.js";
-import { percentForDisplay, roundForDisplay } from "../engine.js";
+import { percentForDisplay, roundForDisplay, verdictSentence } from "../engine.js";
 import { composeBookCollections, composeFacilitySchedules, yearHeader } from "../state.js";
 import { SignedCashflowChart } from "../charts.js";
 import { TermGloss } from "../TermGloss.js";
@@ -19,9 +19,8 @@ export function ResultsSection(props: { result: ModelResult; targetIrr: number; 
       <h2>Results</h2>
       <div data-testid="answer-band" className={"answer-band " + (result.goalMet ? "tone-ok" : "tone-bad")}>
         <p data-testid="goal-check" className="answer-statement">
-          {result.goalMet
-            ? `The project meets its target: the solved structure achieves an IRR of ${percentForDisplay(result.achievedIrr, 2)} against a target of ${roundForDisplay(targetIrr, 2)}% — target achieved.`
-            : `The project falls short: the solved structure achieves an IRR of ${percentForDisplay(result.achievedIrr, 2)} against a target of ${roundForDisplay(targetIrr, 2)}% — target not achieved.`}
+          {/* v0.6.24 Task B: the band composes from goalMet and goalBasis via the shared verdict sentence */}
+          {verdictSentence(result, targetIrr)}
           {result.irrAmbiguityNote !== null && (
             <span data-testid="irr-ambiguity-warning" className="warning">
               {" "}{result.irrAmbiguityNote}

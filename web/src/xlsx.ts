@@ -211,6 +211,7 @@ export async function buildWorkbook(
     ["mirr", result.mirr, "rate"],
     ["achievedIrr", result.achievedIrr, "rate"],
     ["goalMet", result.goalMet ? "true" : "false", "flag"],
+    ["goalBasis", result.goalBasis, "flag"], // v0.6.24 Task A: the audit route carries the new scalar
     ["signChanges", result.signChanges, "count"],
     ["irrAmbiguous", result.irrAmbiguous ? "true" : "false", "flag"],
     ["leveragedSolve", result.leveragedSolve ? "true" : "false", "flag"],

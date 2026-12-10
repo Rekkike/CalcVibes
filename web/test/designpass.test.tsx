@@ -73,8 +73,11 @@ describe("Task B: ANSWER-BAND / KPI-ROW / FIGURE-BAND / COVERAGE-BOTTOM", () => 
     const band = document.querySelector('[data-testid="answer-band"]') as HTMLElement;
     expect(band.className).toContain("tone-ok");
     const statement = document.querySelector('[data-testid="goal-check"]')?.textContent ?? "";
-    expect(statement).toContain(`achieves an IRR of ${percentForDisplay(result.achievedIrr, 2)} against a target of ${roundForDisplay(program.targetIrr, 2)}%`);
-    expect(statement).toContain("target achieved");
+    // v0.6.24 Task B re-anchor: the program fixture is a solved structure, so the band states the
+    // by-construction guarantee and carries the achieved display in parentheses.
+    expect(statement).toContain("meets the target by construction");
+    expect(statement).toContain(`the achieved display reads ${percentForDisplay(result.achievedIrr, 2)}`);
+    expect(statement).toContain(`the ${roundForDisplay(program.targetIrr, 2)}% target`);
   });
 
   it("KPI-ROW: each card value equals its engine field through the display formatters; the financing branch renders the minimum DSCR (v0.6.10 re-anchor: the program fixture arrives financed — min DSCR 4.31887090724161 in year 23 → 2048; v0.6.14 re-anchor, the note unification: the municipal note's installments join the combined service — min DSCR 4.13984696765291 in year 7 → 2032)", async () => {

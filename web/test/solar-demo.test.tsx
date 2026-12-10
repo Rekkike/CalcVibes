@@ -108,7 +108,7 @@ describe("v0.6.6: the solar park demo", () => {
     expect(inflows?.segments).toHaveLength(1);
     expect(inflows?.segments[0].value).toBeCloseTo(29796073.19, 2);
     const deal = deck.slides.find((s) => s.verdict !== undefined);
-    expect(deal?.verdict).toBe("Target met — net gain 11 063 tkr.");
+    expect(deal?.verdict).toBe("Target met — the solved structure meets the target by construction; net gain 11 063 tkr."); // v0.6.24 Task B
     const coverage = deck.slides.find((s) => s.name === "coverage");
     const be = coverage?.body.find((f) => f.label === "Break-even year");
     expect(`${be?.label}: ${be?.value}`).toBe("Break-even year: Year 14");

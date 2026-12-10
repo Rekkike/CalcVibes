@@ -63,7 +63,7 @@ describe("chunk 6: appraisal section, residual, engine goalMet", () => {
     render(<App />);
     fireEvent.click(byAction("load-demo"));
     fireEvent.click(byNav("results"));
-    expect(screen.getByTestId("goal-check").textContent).toContain("target achieved");
+    expect(screen.getByTestId("goal-check").textContent).toContain("by construction");
   });
 
   it("the real ambiguity case renders the warning from an engine result (re-pointed to the Alpha template via the project-file route)", async () => {
