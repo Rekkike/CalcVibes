@@ -146,10 +146,10 @@ describe("Task E: SINGLE-ROOT / NO-DANGLING / TOGGLE / THEME-DARK / VERSION", ()
 
   it("VERSION-CURRENT (v0.6): the rendered string equals the VERSION constant equals the current directive version", async () => {
     const { VERSION } = await import("../src/engine.js");
-    expect(VERSION).toBe("v0.6.23");
+    expect(VERSION).toBe("v0.6.24");
     render(<App />);
     expect(document.querySelector('[data-testid="version"]')?.textContent).toBe(VERSION);
-    expect(document.querySelector('[data-testid="version"]')?.textContent).toBe("v0.6.23");
+    expect(document.querySelector('[data-testid="version"]')?.textContent).toBe("v0.6.24");
   });
 });
 
@@ -175,7 +175,8 @@ describe("Task G: SUMMARY-TILES / SUMMARY-CHARTS / SUMMARY-EDGES", () => {
     for (let i = 0; i < 6; i++) fireEvent.keyDown(window, { key: "ArrowRight" });
     const summary = document.querySelector('[data-testid="summary-charts"]') as HTMLElement;
     expect(summary.querySelector('[data-summary-chart="hurdle"] [data-testid="hurdle-plot"]')).toBeTruthy();
-    expect(summary.querySelector('[data-summary-chart="bars"] [data-testid="recovery-bars"]')).toBeTruthy();
+    // v0.6.24 Task G re-anchor: the deal slide's bars slot is the signed cashflow row
+    expect(summary.querySelector('[data-summary-chart="bars"] [data-testid="cashflow-bars"]')).toBeTruthy();
     expect(summary.querySelectorAll('[data-testid="hurdle-plot"] [data-testid="hurdle-target-dot"]').length).toBe(1);
   });
 

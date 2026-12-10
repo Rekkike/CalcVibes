@@ -54,6 +54,9 @@ export function YearlyDetailSection(props: { inputs: ModelInputs; result: ModelR
         <div data-testid="book-grid" className="yearly-grid">
           <h3>Book and depreciation schedule</h3>
           <p className="muted" data-testid="book-view-disclosure">The book view records the depreciation write-down; it never enters the cash flows.</p>
+          {/* v0.6.24 Task J (W32): the horizon-end note of the Round 22 methodology — the remaining book
+              does not enter the cash flows when the residual is zero. */}
+          <p className="muted" data-testid="book-horizon-note">At the horizon end the remaining book does not enter the cash flows when the residual is zero.</p>
           <div className="grid-scroll">
             <table data-testid="book-per-line">
               <thead>

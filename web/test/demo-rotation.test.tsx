@@ -552,7 +552,7 @@ describe("v0.6.7 Task D: the realistic demo rotation — the land fixture (Mjøs
     expect(bodyFigureValue("coverage", "Nominal payback")).toBe("11.0 years");
     expect(bodyFigureValue("coverage", "Discounted payback (at WACC)")).toBe("16.1 years");
     expect(document.querySelector('[data-slide-name="deal"] [data-testid="deck-verdict"]')?.textContent).toBe(
-      "Target met — net gain NOK 533 498 k."
+      "Target met — the solved structure meets the target by construction; net gain NOK 533 498 k."
     );
     const outflowDonut = document.querySelector('[data-donut="outflows"]');
     expect(outflowDonut).toBeTruthy();

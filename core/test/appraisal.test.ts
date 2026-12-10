@@ -50,7 +50,11 @@ describe("Chunk 1: appraisal metrics (template, defaults)", () => {
     expect(r.profitabilityIndex).toBeNull();
     expect(r.mirr).toBeNull();
     expect(r.discountedPaybackYears).toBeNull();
-    expect(r.goalMet).toBe(false);
+    // v0.6.24 Task A re-anchor: the blank project runs the payment solve (payment 0), so the basis is
+    // "solve" and the identity rule reads goalMet true (npvAtTarget = 0 >= -tol); the old achieved-rule
+    // false is the PRE of record for this degenerate case.
+    expect(r.goalMet).toBe(true);
+    expect(r.goalBasis).toBe("solve");
   });
 
   it("identity: npvAtWacc = npvCollectionsAtWacc - npvCostsAtWacc within 1e-6", () => {

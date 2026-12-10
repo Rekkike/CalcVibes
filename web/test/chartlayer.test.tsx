@@ -80,11 +80,17 @@ describe("Task C1/C2: COMPOSITION-ROWS / NO-VIEWBOX-TEXT / CHART-TRACE", () => {
     expect(years).toBe(23);
     const thinStep = Math.ceil(cols.length / 12);
     expect(thinStep).toBe(2);
-    expect(Array.from(cols).filter((c) => (c.querySelector('[data-testid="bar-year-label"]') as HTMLElement)?.getAttribute("data-thinned") !== "true").length).toBe(12);
+    // v0.6.24 Task E re-anchor: the cadence thins only the quiet years — the deck model's forced label
+    // indexes (first, last, peak, jump years) always render alongside the cadence.
+    const { deckSlides } = await import("../src/deck.js");
+    const chart = deckSlides(demo, result, { startYear: 2026, entryUnit: "thousands" }).slides.find((sl) => sl.name === "recovery")!.chart!;
+    const forced = new Set(chart.forcedLabels ?? []);
+    const visible = (k: number) => k % thinStep === 0 || forced.has(k);
+    expect(Array.from(cols).filter((c) => (c.querySelector('[data-testid="bar-year-label"]') as HTMLElement)?.getAttribute("data-thinned") !== "true").length).toBe(chart.data.filter((_, k) => visible(k)).length);
     for (let k = 0; k < cols.length; k++) {
       const labelEl = cols[k].querySelector('[data-testid="bar-year-label"]') as HTMLElement;
       const expected = yearHeader(k + 1, 2026);
-      if (k % thinStep === 0) {
+      if (visible(k)) {
         expect(labelEl.textContent).toBe(expected);
       } else {
         expect(labelEl.textContent).toBe("\u00a0");

@@ -63,7 +63,8 @@ export function AppraisalSection(props: {
           <dt>Payback, nominal (years)</dt><dd data-stat="paybackYears">{result.paybackYears === null ? "—" : roundForDisplay(result.paybackYears, 5)}</dd>
           <dt>Payback, discounted at WACC (years)</dt>
           <dd data-stat="discountedPaybackYears">{result.discountedPaybackYears === null ? "—" : roundForDisplay(result.discountedPaybackYears, 5)}</dd>
-          <dt>MIRR (finance 6, reinvest 6 shown as configured)</dt><dd data-stat="mirr">{percentForDisplay(result.mirr)}</dd>
+          {/* v0.6.24 Task C (W31): the label interpolates the configured rates; the hardcoded 6/6 retired */}
+          <dt data-stat="mirr-label">MIRR (finance {a.financeRate}, reinvest {a.reinvestmentRate} as configured)</dt><dd data-stat="mirr">{percentForDisplay(result.mirr)}</dd>
           <TermGloss term="MIRR" />
           <dt>Goal check (engine)</dt><dd data-stat="goalMet">{result.goalMet ? "Target achieved" : "Target not achieved"}</dd>
         </dl>

@@ -9,6 +9,27 @@ export function roundForDisplay(value: number, digits: number = 2): number {
   return Math.round(value * factor) / factor;
 }
 
+// v0.6.24 Task B (W30): the verdict sentence composes from goalMet and goalBasis honestly. On the
+// "solve" basis the solved structure meets the target by construction (the engine's identity emission);
+// on the "achieved" basis the standing estimator wording stands. When the rounded achieved and target
+// read equal but the flag differs, the achieved precision escalates so the sentence can never read
+// "5% against 5% — not achieved".
+export function verdictSentence(result: { goalMet: boolean; goalBasis: "solve" | "achieved"; achievedIrr: number | null }, targetIrr: number): string {
+  const targetTxt = roundForDisplay(targetIrr, 2) + "%";
+  const achieved = result.achievedIrr;
+  const achieved2 = percentForDisplay(achieved, 2);
+  const contradict = achieved !== null && achieved2 === targetTxt && !result.goalMet;
+  const achTxt = contradict ? percentForDisplay(achieved, 4) : achieved2;
+  if (result.goalBasis === "solve") {
+    return result.goalMet
+      ? `The solved structure meets the target by construction: the solve identity holds at the ${targetTxt} target (the achieved display reads ${achTxt}).`
+      : `The solved structure falls short of the ${targetTxt} target: the solve identity does not hold (the achieved display reads ${achTxt}).`;
+  }
+  return result.goalMet
+    ? `The project meets its target: it achieves ${achTxt} against a target of ${targetTxt} — target achieved.`
+    : `The project falls short: it achieves ${achTxt} against a target of ${targetTxt} — target not achieved.`;
+}
+
 export function percentForDisplay(rate: number | null, digits: number = 5): string {
   if (rate === null || !Number.isFinite(rate)) return "—";
   return roundForDisplay(rate * 100, digits) + "%";
@@ -170,4 +191,4 @@ export const TERM_GLOSSES: { term: string; gloss: string }[] = [
   { term: "WACC", gloss: "the weighted average cost of capital, the benchmark a positive NPV must clear" },
 ];
 
-export const VERSION = "v0.6.23";
+export const VERSION = "v0.6.24";
