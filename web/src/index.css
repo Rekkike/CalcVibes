@@ -553,6 +553,13 @@
   font-size: 0.8rem;
 }
 
+/* v0.6.23 S3: the demoted disclosures and the deal glosses render as footer notes in the slide footer */
+[data-testid="presentation"] .deck-footer-note {
+  color: #94a3b8;
+  font-size: 0.72rem;
+  margin: 0.15rem 0;
+}
+
 [data-testid="presentation"] button {
   background: rgba(9, 26, 47, 0.7);
   border: 1px solid #1d3a5f;

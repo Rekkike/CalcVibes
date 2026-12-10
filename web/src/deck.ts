@@ -241,6 +241,9 @@ export interface DeckSlide {
   title: string;
   body: DeckFigure[];
   disclosures: string[];
+  // v0.6.23 S3: footer notes — disclosures demoted to the slide foot on both routes (the timeline
+  // methodology disclaimer of record); rendered beneath the slide content, never in the disclosure block
+  footerNotes?: string[];
   chart?: DeckChartSlot;
   insights?: string[];
   verdict?: string;
@@ -336,11 +339,13 @@ export function deckSlides(
     const ringTotal = Math.max(1e-12, segs.reduce((a, s) => a + s.value, 0));
     return segs.map((s) => ({ ...s, share: percentOneForDisplay(s.value / ringTotal) }));
   };
-  const SHARE_BASIS = "Percentages are shares of the ring's own total.";
-  const outflowDisclosure = `The outflow ring shows the capital lines${reinvestmentsTotal > 0 ? " plus the reinvestments" : ""}${result.operatingTotal > 0 ? "; the operating lines are excluded (they are part of the total cost and appear on the operations slide)" : ""}. ${SHARE_BASIS}`;
+  // v0.6.23 S3: the share-basis sentence renders once per donut pair — on the first ring (the outflow
+  // donut) only — instead of riding on both donuts' disclosures; the summary slide keeps its no-prose pin.
+  const SHARE_BASIS = " Percentages are shares of the ring's own total.";
+  const outflowDisclosure = `The outflow ring shows the capital lines${reinvestmentsTotal > 0 ? " plus the reinvestments" : ""}${result.operatingTotal > 0 ? "; the operating lines are excluded (they are part of the total cost and appear on the operations slide)" : ""}.${SHARE_BASIS}`;
   const summaryDonuts: DeckDonut[] = [
     { id: "outflows", title: "Outflows — the investment", segments: withShares(outflowSegments), disclosure: outflowDisclosure },
-    { id: "inflows", title: "Inflows — the collections", segments: withShares(inflowSegments), disclosure: inflowDisclosure !== undefined ? `${inflowDisclosure} ${SHARE_BASIS}` : SHARE_BASIS },
+    { id: "inflows", title: "Inflows — the collections", segments: withShares(inflowSegments), disclosure: inflowDisclosure },
   ];
   slides.push({
     name: "summary",
@@ -627,6 +632,9 @@ export function deckSlides(
   if (anyScenarioSet) {
     const sceBody: DeckFigure[] = [];
     const sceDisclosures: string[] = ["One source: every figure here is computed exactly as the Scenarios tab computes it."];
+    // v0.6.23 S3: the refusal disclosures collect into ONE line naming every refused item (the
+    // per-variant one-liners of record retire; the truth stays, collected)
+    const refusedItems: string[] = [];
     const profileActive = inputs.repayment.collectionsOverrides !== undefined && Object.keys(inputs.repayment.collectionsOverrides).length > 0;
     const tryCompute = (patch: Partial<ModelInputs>): ModelResult | null => {
       try {
@@ -645,15 +653,15 @@ export function deckSlides(
       if (sc.optimistic.result !== null && sc.optimistic.result.paymentAmount !== null) {
         sceBody.push({ label: "Named-set delta, optimistic vs base", value: money(sc.optimistic.result.paymentAmount - basePayment), kind: "money", rawValue: sc.optimistic.result.paymentAmount - basePayment });
       } else if (sc.optimistic.refusal !== null) {
-        sceDisclosures.push("The optimistic scenario could not be computed for this project; see the Scenarios tab.");
+        refusedItems.push("the optimistic scenario");
       }
       if (sc.pessimistic.result !== null && sc.pessimistic.result.paymentAmount !== null) {
         sceBody.push({ label: "Named-set delta, pessimistic vs base", value: money(sc.pessimistic.result.paymentAmount - basePayment), kind: "money", rawValue: sc.pessimistic.result.paymentAmount - basePayment });
       } else if (sc.pessimistic.refusal !== null) {
-        sceDisclosures.push("The pessimistic scenario could not be computed for this project; see the Scenarios tab.");
+        refusedItems.push("the pessimistic scenario");
       }
     } else if (sc.base.refusal !== null) {
-      sceDisclosures.push("The base scenario could not be computed for this project; see the Scenarios tab.");
+      refusedItems.push("the base scenario");
     }
     let chartData: { label: string; value: number }[] = [];
     let chartKicker: string | undefined;
@@ -674,17 +682,17 @@ export function deckSlides(
           // v0.6.8 Task G: the kicker is emitted by the deck model and names the varied parameter.
           chartKicker = "Longer terms lower the payment";
         } else {
-          sceDisclosures.push("The set term values were refused by the engine; see the Scenarios tab.");
+          refusedItems.push("all the set term values");
         }
         if (termPayments.some((x) => x.payment === null)) {
-          sceDisclosures.push("Some term values were refused by the engine; the refused cells render inline on the Scenarios tab.");
+          refusedItems.push("some of the set term values");
         }
       }
       if (sceTargets.length > 0) {
         for (const g of sceTargets) {
           const r = tryCompute({ targetIrr: g });
           if (r === null) {
-            sceDisclosures.push(`The target value ${g} was refused by the engine; see the Scenarios tab.`);
+            refusedItems.push(`the target value ${g}`);
             continue;
           }
           if (r.paymentAmount !== null) {
@@ -710,7 +718,7 @@ export function deckSlides(
             chartKicker = "Larger balloons lower the payment";
           }
         } else {
-          sceDisclosures.push("The set balloon values were refused by the engine; see the Scenarios tab.");
+          refusedItems.push("all the set balloon values");
         }
       }
     }
@@ -745,6 +753,9 @@ export function deckSlides(
           targetChart = { mode: "evaluated", points: pts, breakEvenTarget: result.achievedIrr, kicker: "The collections are fixed; only the verdict moves" };
         }
       }
+    }
+    if (refusedItems.length > 0) {
+      sceDisclosures.push(`Refused by the engine for this project (the refused cells render inline on the Scenarios tab): ${refusedItems.join("; ")}.`);
     }
     slides.push({
       name: "scenarios",
@@ -978,7 +989,10 @@ function ganttSlide(inputs: ModelInputs, result: ModelResult, startYear: number 
     name: "timeline",
     title: ganttTitle(spanYears, gates.length, startYear),
     body,
-    disclosures: [DECISION_DISCLOSURE],
+    // v0.6.23 S3: the methodology disclaimer demoted from the disclosure block to the slide's footer
+    // note on both routes; the truth stays rendered, off the disclosure block (disclosed in the report).
+    disclosures: [],
+    footerNotes: [DECISION_DISCLOSURE],
     gantt,
   };
 }

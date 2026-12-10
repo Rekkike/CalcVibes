@@ -625,7 +625,8 @@ export function flowPrintHeight(doc: jsPDF, flow: DeckFlow): number {
   doc.setFontSize(7);
   const capLines = (doc.splitTextToSize(flow.caption, PDF_CHART_WIDTH) as string[]).length;
   const ledgerLines = flow.ledger.reduce((a, r) => a + (doc.splitTextToSize(`${r.sourceLabel} -> ${r.useLabel}: ${r.amount} (allocated ${r.allocated})`, PDF_CHART_WIDTH) as string[]).length, 0);
-  return rowsH + 5 + capLines * 3.4 + 2 + ledgerLines * 3.4 + (flow.ledgerOmitted > 0 ? 3.4 : 0) + 2;
+  // v0.6.23 S7: the caption gap is 3.5 mm (was 5) — disclosed deviation keeping the program fixture's flow slide on one page at the ruled 7 pt presence
+  return rowsH + 3.5 + capLines * 3.4 + 2 + ledgerLines * 3.4 + (flow.ledgerOmitted > 0 ? 3.4 : 0) + 2;
 }
 function drawPrintFlow(doc: jsPDF, T: PdfThemePalette, flow: DeckFlow, y: number, trace?: DeckPdfTrace): number {
   const startY = y;
@@ -680,7 +681,7 @@ function drawPrintFlow(doc: jsPDF, T: PdfThemePalette, flow: DeckFlow, y: number
       });
     });
   });
-  let yy = bottom + 5;
+  let yy = bottom + 3.5; // v0.6.23 S7: see flowPrintHeight
   // the caption and the bracketed ledger lines
   doc.setFontSize(7);
   doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
@@ -1180,6 +1181,18 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
     const footerText = `${projectName} — slide ${slideFirstPage} of ${total} slides — Generated from the live model`;
     doc.text(footerText, 14, 195);
     if (trace) trace.drawnFooters?.push(footerText);
+    // v0.6.23 S3: the slide's footer notes (demoted disclosures) draw beneath the hairline, in the
+    // page foot at 7 pt muted, traced with the slide's figures; the content band is never touched.
+    if (slide.footerNotes !== undefined) {
+      doc.setFontSize(7);
+      let fnY = 199.5;
+      for (const note of slide.footerNotes) {
+        const lines = doc.splitTextToSize(note, 269) as string[];
+        doc.text(lines, 14, fnY);
+        if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(note);
+        fnY += lines.length * 3.2 + 0.8;
+      }
+    }
   });
   return doc;
 }

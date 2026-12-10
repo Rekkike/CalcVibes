@@ -219,7 +219,8 @@ export function Presentation(props: { inputs: ModelInputs; result: ModelResult |
             {sl.summaryCharts !== undefined && result !== null && (
               <div data-testid="summary-charts" className="summary-charts">
                 <div data-summary-chart="hurdle"><HurdlePlot target={inputs.targetIrr} achieved={(result.achievedIrr ?? 0) * 100} achievedMissing={result.achievedIrr === null} goalMet={result.goalMet} solved={result.paymentAmount !== null} /></div>
-                {(() => { const bars = sl.summaryCharts.find((c) => c.kind === "bars"); return bars === undefined ? null : <div data-summary-chart="bars"><RecoveryBars series={bars.data} peakFor={peakFor} kicker={recoveryKicker} periodNote={`${bars.kicker ?? ""}. ${bars.periodNote ?? ""}`.trim()} basis={bars.basis ?? "annual"} /></div>; })()}
+                {(() => { const bars = sl.summaryCharts.find((c) => c.kind === "bars"); return bars === undefined ? null : <div data-summary-chart="bars"><RecoveryBars series={bars.data} peakFor={peakFor} kicker={recoveryKicker} periodNote={bars.periodNote} basis={bars.basis ?? "annual"} /></div>; })()}
+              {/* v0.6.23: the period note renders once, muted, under the chart — never prefixed by the kicker */}
               </div>
             )}
             {sl.name === "investment" && result !== null && (
@@ -266,7 +267,7 @@ export function Presentation(props: { inputs: ModelInputs; result: ModelResult |
               <div data-testid="deck-chart-slot" data-slide-chart="recovery">
                 {/* v0.6.18 Task H1: the annual basis by default; the month level only on request (the toggle below recomposes the
                     deck series; nothing is recomputed here) */}
-                <RecoveryBars series={sl.chart?.data ?? []} peakFor={peakFor} kicker={recoveryKicker} periodNote={`${sl.chart?.kicker ?? ""}. ${sl.chart?.periodNote ?? ""}`.trim()} basis={sl.chart?.basis ?? "annual"} />
+                <RecoveryBars series={sl.chart?.data ?? []} peakFor={peakFor} kicker={recoveryKicker} periodNote={sl.chart?.periodNote} basis={sl.chart?.basis ?? "annual"} />
                 <button data-action="recovery-monthly" onClick={() => setRecoveryMonthly((v) => !v)}>{recoveryMonthly ? "Show annual" : "Show monthly"}</button>
               </div>
             )}
@@ -331,11 +332,15 @@ export function Presentation(props: { inputs: ModelInputs; result: ModelResult |
             {sl.disclosures.map((d, j) => (
               <p key={j} className="warning deck-disclosure">{d}</p>
             ))}
-            {sl.name === "deal" && deck?.glosses !== undefined && deck.glosses.map((g, j) => (
-              <p key={"gl-" + j} data-testid="term-gloss" data-term={g.term} className="deck-disclosure"><strong>{g.term}</strong> — {g.gloss}</p>
-            ))}
-
             <footer className="deck-slide-footer">
+              {/* v0.6.23 S3: the deal slide's term glosses render as a screen-only footer strip */}
+              {sl.name === "deal" && deck?.glosses !== undefined && deck.glosses.map((g, j) => (
+                <p key={"gl-" + j} data-testid="term-gloss" data-term={g.term} className="deck-footer-note"><strong>{g.term}</strong> — {g.gloss}</p>
+              ))}
+              {/* v0.6.23 S3: demoted disclosures render as footer notes on both routes */}
+              {sl.footerNotes !== undefined && sl.footerNotes.map((n, j) => (
+                <p key={"fn-" + j} data-testid="slide-footer-note" className="deck-footer-note">{n}</p>
+              ))}
               <span>slide {i + 1} of {deck.slides.length}</span>
               <span>Generated from the live model — {inputs.projectName || "Untitled project"}</span>
             </footer>

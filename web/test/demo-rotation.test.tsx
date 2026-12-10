@@ -236,12 +236,12 @@ describe("v0.6.7 Task D: the realistic demo rotation — the port fixture (Rotte
     const inflows = summary?.donuts?.find((d) => d.id === "inflows");
     expect(outflows?.segments.map((s) => s.value)).toEqual([74000000, 110000000, 100000000, 125000000, 20000000, 20000000]);
     // v0.6.18 Task B re-anchor: the corrected disclosure names the ring's basis and the percentages' basis.
-    expect(outflows?.disclosure).toBe("The outflow ring shows the capital lines; the operating lines are excluded (they are part of the total cost and appear on the operations slide). Percentages are shares of the ring's own total.");
+    expect(outflows?.disclosure).toBe("The outflow ring shows the capital lines; the operating lines are excluded (they are part of the total cost and appear on the operations slide). Percentages are shares of the ring's own total."); // v0.6.23 S3: the share basis rides on the first ring of the pair only
     // The inflow donut: fees and grants of the totalCollected circle; the interest-free loan
     // nets to zero and never joins the donut (the loan-nets-zero disclosure).
     expect(inflows?.segments.map((s) => s.value)).toEqual([682407745.3398229, 173500000]);
     expect(sum(inflows?.segments.map((s) => s.value) ?? [])).toBeCloseTo(result.totalCollected, 6);
-    expect(inflows?.disclosure).toBe("Fees are the collections-side tariff rows; the interest-free loan nets to zero over the horizon and never joins the donut. Percentages are shares of the ring's own total."); // v0.6.18 Task B: the share basis rides
+    expect(inflows?.disclosure).toBe("Fees are the collections-side tariff rows; the interest-free loan nets to zero over the horizon and never joins the donut."); // v0.6.18 Task B re-anchor; v0.6.23 S3: no share-basis suffix
     // The investment slide's funding breakdown block: the raws and the rendered forms.
     const investment = deck.slides.find((s) => s.name === "investment");
     expect(investment?.funding).toBeDefined();
@@ -256,11 +256,11 @@ describe("v0.6.7 Task D: the realistic demo rotation — the port fixture (Rotte
     // the base (the rawValue pin); the optimistic delta item is absent; the term chart keeps
     // its kicker; the target chart carries the pinned solved payments.
     const scenariosSlide = deck.slides.find((s) => s.name === "scenarios");
-    expect(scenariosSlide?.disclosures).toContain("The optimistic scenario could not be computed for this project; see the Scenarios tab.");
+    expect(scenariosSlide?.disclosures).toContain("Refused by the engine for this project (the refused cells render inline on the Scenarios tab): the optimistic scenario; some of the set term values."); // v0.6.23 S3: the refusals collected into one line
     const pesDelta = scenariosSlide?.body.find((f) => f.label === "Named-set delta, pessimistic vs base");
     expect(pesDelta?.rawValue).toBe(865489.9467288586); // 3708855.5523114554 - 2843365.6055825967
     expect(scenariosSlide?.body.find((f) => f.label === "Named-set delta, optimistic vs base")).toBeUndefined();
-    expect(scenariosSlide?.disclosures).toContain("Some term values were refused by the engine; the refused cells render inline on the Scenarios tab.");
+    expect(scenariosSlide?.disclosures.some((d) => d.startsWith("Refused by the engine for this project"))).toBe(true);
     expect(scenariosSlide?.chart?.kicker).toBe("Longer terms lower the payment");
     expect(scenariosSlide?.targetChart?.mode).toBe("solved");
     expect(scenariosSlide?.targetChart?.kicker).toBe("The payment rises as the target IRR rises");
@@ -334,7 +334,7 @@ describe("v0.6.7 Task D: the realistic demo rotation — the port fixture (Rotte
     const outflowDonut = document.querySelector('[data-donut="outflows"]');
     expect(outflowDonut).toBeTruthy();
     expect(outflowDonut?.querySelectorAll('[data-testid="donut-label"]').length).toBe(6);
-    expect(outflowDonut?.textContent).toContain("The outflow ring shows the capital lines; the operating lines are excluded (they are part of the total cost and appear on the operations slide). Percentages are shares of the ring's own total."); // v0.6.18 Task B
+    expect(outflowDonut?.textContent).toContain("The outflow ring shows the capital lines; the operating lines are excluded (they are part of the total cost and appear on the operations slide). Percentages are shares of the ring's own total."); // v0.6.18 Task B; v0.6.23 S3: once per pair (first ring)
     const inflowDonut = document.querySelector('[data-donut="inflows"]');
     expect(inflowDonut).toBeTruthy();
     expect(inflowDonut?.querySelectorAll('[data-testid="donut-label"]').length).toBe(2);
@@ -505,7 +505,7 @@ describe("v0.6.7 Task D: the realistic demo rotation — the land fixture (Mjøs
     const inflows = summary?.donuts?.find((d) => d.id === "inflows");
     expect(outflows?.segments.map((s) => s.value)).toEqual([45000000, 320000000, 55000000]);
     // v0.6.18 Task B re-anchor: the corrected disclosure names the ring's basis and the percentages' basis.
-    expect(outflows?.disclosure).toBe("The outflow ring shows the capital lines; the operating lines are excluded (they are part of the total cost and appear on the operations slide). Percentages are shares of the ring's own total.");
+    expect(outflows?.disclosure).toBe("The outflow ring shows the capital lines; the operating lines are excluded (they are part of the total cost and appear on the operations slide). Percentages are shares of the ring's own total."); // v0.6.23 S3: the share basis rides on the first ring of the pair only
     expect(inflows?.segments.map((s) => s.value)).toEqual([663914798.4595231, 307291022.122572, 161363636.36363652]);
     expect(sum(inflows?.segments.map((s) => s.value) ?? [])).toBeCloseTo(result.totalCollected, 6);
     const scenariosSlide = deck.slides.find((s) => s.name === "scenarios");
