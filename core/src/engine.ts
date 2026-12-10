@@ -121,7 +121,7 @@ export function irrYearly(flows: number[]): number | null {
 
 export type { PaymentSlot };
 
-export function computeModel(inp: ModelInputsLike, opts?: { fixedPayment?: number }): import("./types.js").ModelResult {
+export function computeModel(inp: ModelInputsLike, opts?: { fixedPayment?: number; termSolved?: boolean }): import("./types.js").ModelResult {
   const issues = validateInputs(inp);
   const finCfgIn = inp.financing && inp.financing.enabled ? inp.financing : null;
   if (finCfgIn) {
@@ -901,7 +901,20 @@ export function computeModel(inp: ModelInputsLike, opts?: { fixedPayment?: numbe
     const ratio = fvPos / pvNeg;
     mirr = N > 0 ? Math.pow(ratio, 12 / N) - 1 : null;
   }
-  const goalMet = achieved !== null && achieved >= target / 100 - 1e-9;
+  // v0.6.24 Task A (W30, Supplement 49): the goal basis. A solved structure's guarantee lives on the
+  // monthly solve basis; the yearly display estimator never overturns it. "solve" exactly when the
+  // payment solve ran: not a tariff-collection mode, not a profile, not a fixed payment, and in
+  // contracts mode only when a solved contract exists (solvedContractsDfSum > 0 — the all-evaluated
+  // portfolio solved nothing). The zero-clamp case stays "solve" (clampActive included by construction).
+  // v0.6.24: Mode B (solveTerm) marks its inner evaluation termSolved — the term was solved, so the
+  // wrapped ModelResult carries the solve basis even though the payment rides fixedPayment.
+  const goalBasis: "solve" | "achieved" = (opts && opts.termSolved === true) || (!tariffCollectionMode && !profileMode && !(opts && opts.fixedPayment !== undefined) && (!contractsMode || solvedContractsDfSum > 0)) ? "solve" : "achieved";
+  // On the solve basis the goal flag is the identity check on the solve basis (GRID-RECON tolerance
+  // precedent: tol = 1e-6 x max(1, |costNpvWithOperating|)); on the achieved basis the standing rule.
+  const goalTol = 1e-6 * Math.max(1, Math.abs(costNpvWithOperating));
+  const goalMet = goalBasis === "solve"
+    ? npvAtTarget >= -goalTol
+    : achieved !== null && achieved >= target / 100 - 1e-9;
   const totalYearsForGrid = Math.ceil(totalMonths / 12);
   const costGrid: import("./types.js").GridRow[] = [];
   const zeroRow = () => new Array<number>(totalYearsForGrid).fill(0);
@@ -1150,7 +1163,7 @@ export function computeModel(inp: ModelInputsLike, opts?: { fixedPayment?: numbe
     collectionsGrid: collectionsGrid,
     npvCollectionsAtWacc: npvCollectionsAtWacc, npvCostsAtWacc: npvCostsAtWacc,
     profitabilityIndex: profitabilityIndex, discountedPaybackYears: discountedPaybackMonths === null ? null : discountedPaybackMonths / 12,
-    mirr: mirr, goalMet: goalMet,
+    mirr: mirr, goalMet: goalMet, goalBasis: goalBasis,
     horizon: { totalMonths: totalMonths, totalYears: Math.ceil(totalMonths / 12), constituents: horizonConstituents },
     bookView: bookView,
     termPositions: termPositions,
@@ -1477,7 +1490,7 @@ export function solveTerm(inp: ModelInputsLike, payment: number): SolveTermResul
     const n = state.n;
     const termYears = n / ppy;
     const lastPaymentMonth = startMonth + (n - 1) * spacing;
-    const result = computeModel(modelAt(termYears), { fixedPayment: payment });
+    const result = computeModel(modelAt(termYears), { fixedPayment: payment, termSolved: true });
     if (residualPosturePre === "book-value" && pass < 5 && Math.abs((result.residualAmountUsed ?? 0) - residualGuess) > 1e-9 * Math.max(1, Math.abs(residualGuess))) {
       residualGuess = result.residualAmountUsed ?? 0;
       state = solveFor(residualGuess);

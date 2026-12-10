@@ -500,6 +500,11 @@ export interface ModelResult {
   discountedPaybackYears: number | null;
   mirr: number | null;
   goalMet: boolean;
+  // v0.6.24 Task A (W30): the goal basis of record — "solve" exactly when the engine ran the payment
+  // solve (Mode A annuity, Mode B term via its inner ModelResult, the leveraged variants, and the
+  // contracts mode's solved payment including the zero-clamped case); "achieved" in every evaluated,
+  // fixed, manual, profile and tariff-collection case. Additive field only; no input schema change.
+  goalBasis: "solve" | "achieved";
   firstPaymentMonth: number;
   lastPaymentMonth: number;
   operatingLines: OperatingLineInfo[];
