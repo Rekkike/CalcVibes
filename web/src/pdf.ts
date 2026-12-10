@@ -7,6 +7,9 @@ import type { DeckModel, DeckDonut, DeckFlow, DeckGantt, DeckLedgerRow, DeckStep
 export interface DeckPdfTrace {
   drawnTitles: string[];
   drawnFigures: string[][];
+  // v0.6.23 S1: the drawn footer string of every page ("slide n of N slides"), so the footer
+  // numbering is pinned through the same seam as the titles and figures.
+  drawnFooters?: string[];
 }
 
 export interface DeckPdfResult {
@@ -720,10 +723,15 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
     paintPage();
   };
   paintPage();
+  if (trace) trace.drawnFooters = [];
   model.slides.forEach((slide) => {
     if (trace) trace.drawnFigures.push([]);
+    // v0.6.23 S1: the single increment lives in addPage alone (the v0.6.20 direct doc.addPage form
+    // restored); the per-slide footerPage += 1 retired, which double-incremented every footer since
+    // v0.6.21 (an 8-page export read slides 1, 3, ..., 15 "of 8 slides"). The first slide takes the
+    // already-painted first page as page 1 without an addPage.
     if (footerPage > 0) addPage();
-    footerPage += 1;
+    else footerPage = 1;
     const slideFirstPage = footerPage;
     // v0.6.9 Task G (finding W29): the scenarios slide reserves its block heights before
     // drawing — the body, the disclosures, the rows chart, and the target chart are measured
@@ -1169,7 +1177,9 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
     doc.setDrawColor(T.hairline[0], T.hairline[1], T.hairline[2]);
     doc.line(14, 190, 283, 190);
     doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
-    doc.text(`${projectName} — slide ${slideFirstPage} of ${total} slides — Generated from the live model`, 14, 195);
+    const footerText = `${projectName} — slide ${slideFirstPage} of ${total} slides — Generated from the live model`;
+    doc.text(footerText, 14, 195);
+    if (trace) trace.drawnFooters?.push(footerText);
   });
   return doc;
 }

@@ -89,3 +89,27 @@ describe("v0.6.9 Task G: the scenarios slide reserves the chart row in one pass"
     expect(doc.getNumberOfPages()).toBe(10);
   });
 });
+
+describe("v0.6.23 S1: the print footer numbering — the single increment (the mandatory footer pin)", () => {
+  it("every page's footer reads sequentially \"slide n of N slides\" through the trace (red proof of record: the v0.6.22.2 code read 1, 3, 5, ..., 15 of 8)", () => {
+    const trace = { drawnTitles: [] as string[], drawnFigures: [] as string[][], drawnFooters: [] as string[] };
+    const doc = buildDeckPdf(model, demoProject().projectName, trace);
+    const pages = doc.getNumberOfPages();
+    expect(pages).toBe(8);
+    expect(trace.drawnFooters).toBeDefined();
+    expect(trace.drawnFooters).toEqual(
+      Array.from({ length: pages }, (_, i) => `Project Alpha — slide ${i + 1} of ${pages} slides — Generated from the live model`),
+    );
+  });
+
+  it("the port deck (10 slides) reads slide 1 of 10 through slide 10 of 10, in order", () => {
+    const inputs = shorePowerProject();
+    const portModel = deckSlides(inputs, computeModel(inputs), { startYear: null, entryUnit: "millions", scenarioTargets: [4, 6, 8], scenarioTerms: [15, 20, 25], scenarioBalloons: [0, 1000, 2000] });
+    const trace = { drawnTitles: [] as string[], drawnFigures: [] as string[][], drawnFooters: [] as string[] };
+    const doc = buildDeckPdf(portModel, inputs.projectName, trace);
+    const pages = doc.getNumberOfPages();
+    expect(trace.drawnFooters).toEqual(
+      Array.from({ length: pages }, (_, i) => `${inputs.projectName} — slide ${i + 1} of ${portModel.slides.length} slides — Generated from the live model`),
+    );
+  });
+});
