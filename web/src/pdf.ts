@@ -103,9 +103,9 @@ export const PDF_THEME_LIGHT: PdfThemePalette = {
   onBar: [255, 255, 255],
   hairline: [229, 229, 234],
   gridline: [240, 240, 243],
-  connector: [150, 150, 150],
-  connectorSoft: [170, 170, 170],
-  flowOut: [150, 150, 150],
+  connector: [120, 120, 120], // v0.6.23 S8: 4.42:1 on white (was 150,150,150 at 2.96:1)
+  connectorSoft: [140, 140, 140], // v0.6.23 S8: 3.36:1 on white (was 170,170,170 at 2.32:1)
+  flowOut: [120, 120, 120], // v0.6.23 S8: 4.42:1 on white (was 150,150,150 at 2.96:1)
   dash: [120, 120, 120],
   ground: [60, 60, 60],
   ok: PRINT_OK,
@@ -135,11 +135,11 @@ export const PDF_THEME_DARK: PdfThemePalette = {
   onBar: [255, 255, 255],
   hairline: [29, 58, 95], // #1d3a5f
   gridline: [30, 50, 72],
-  connector: [71, 89, 111],
-  connectorSoft: [71, 89, 111],
+  connector: [90, 110, 135], // v0.6.23 S8: 3.28:1 on the stage page (was 71,89,111 at 2.39:1)
+  connectorSoft: [90, 110, 135],
   flowOut: [148, 163, 184], // #94a3b8, the app's neutral
-  dash: [71, 89, 111],
-  ground: [71, 89, 111],
+  dash: [90, 110, 135],
+  ground: [90, 110, 135],
   ok: [52, 211, 153], // #34d399 at 8.92:1
   bad: [251, 113, 133], // #fb7185 at 6.37:1
   gold: [232, 184, 75], // #e8b84b at 9.30:1 (the crossing gold)
@@ -586,7 +586,7 @@ function drawPrintColumns(doc: jsPDF, T: PdfThemePalette, columns: DeckStepColum
 // dashed connector carries each running level down into the next row; the zero line runs through every track. A
 // negative remainder and the shortfall years' line print in the bad tone. The caption and the bracketed ledger
 // of authored pairings print beneath.
-export const FLOW_PRINT_LABEL_PT = 6; // the flow print route's established label size
+export const FLOW_PRINT_LABEL_PT = 7; // v0.6.23 S2: raised from 6 pt (the readability pass); FLOW_PRINT_LINE_H derives from this value
 export const FLOW_PRINT_LINE_H = (FLOW_PRINT_LABEL_PT * 25.4 * 1.15) / 72; // jsPDF's line height at 6 pt (lineHeightFactor 1.15)
 export const FLOW_PRINT_TEXT_W = 92; // the text column: 20 .. 112 mm
 export const FLOW_PRINT_TRACK_LEFT = PDF_CHART_LEFT + FLOW_PRINT_TEXT_W + 6; // the track: 118 .. 277 mm
@@ -886,7 +886,7 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
           const t = sc.data[0].value;
           const a = sc.data[1].value;
           doc.setFontSize(7);
-          doc.setTextColor(50, 50, 50);
+          doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
           doc.text(`Target ${t.toFixed(2)}%`, 24, y);
           doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
           // v0.6.18 (AUD-10): a null achieved IRR reads "—" and draws no achieved dot
@@ -913,7 +913,7 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
             const sharePct = Math.round((d.value / chartTotal) * 100);
             const valText = deckMoneyForDisplay(d.value, model.currency ?? "SEK", model.unit ?? "ones");
             doc.setFontSize(7);
-            doc.setTextColor(50, 50, 50);
+            doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
             doc.text(`${d.label} ${sharePct}%`, 24, rowY);
             doc.setFillColor(T.capital[0], T.capital[1], T.capital[2]);
             doc.rect(120, rowY - 3, Math.max(0.5, 100 * (d.value / chartTotal)), 4, "F");
@@ -937,7 +937,7 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
             xAcc += segW;
           });
           doc.setFontSize(7);
-          doc.setTextColor(50, 50, 50);
+          doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
           let labY = y + 12;
           sc.data.forEach((d) => {
             const sharePct = Math.round((d.value / chartTotal) * 100);
@@ -956,7 +956,7 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
             doc.setFillColor(T.barPos[0], T.barPos[1], T.barPos[2]);
             doc.rect(geo.x(di), y + 30 - h, geo.barW, h, "F");
           });
-          doc.setFontSize(6);
+          doc.setFontSize(7); // v0.6.23 S2: the bar axis labels rise from 6 pt
           doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
           sc.data.forEach((d, di) => {
             doc.text(d.label, geo.x(di) + geo.barW / 2, y + 34, { align: "center", maxWidth: geo.barW + 2 });
@@ -1033,7 +1033,7 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
         const sharePct = Math.round((d.value / chartTotal) * 100);
         const valText = deckMoneyForDisplay(d.value, model.currency ?? "SEK", model.unit ?? "ones");
         doc.setFontSize(7);
-        doc.setTextColor(50, 50, 50);
+        doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
         doc.text(`${d.label} ${sharePct}%`, 24, rowY);
         doc.setFillColor(T.capital[0], T.capital[1], T.capital[2]);
         doc.rect(120, rowY - 3, Math.max(0.5, 100 * (d.value / chartTotal)), 4, "F");
@@ -1055,7 +1055,7 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
         const frac = d.value / chartTotal;
         doc.setFillColor(colors[di % colors.length]);
         doc.rect(x0, accY, 60 * frac, 6, "F");
-        doc.setTextColor(50, 50, 50);
+        doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
         doc.setFontSize(8);
         doc.text(`${d.label}`, x0 + 66, accY + 5);
         accY += 10;
@@ -1093,7 +1093,7 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
         doc.setFillColor(T.barPos[0], T.barPos[1], T.barPos[2]);
         doc.rect(geo.x(di), y + 44 - h, geo.barW, h, "F");
       });
-      doc.setFontSize(6);
+      doc.setFontSize(7); // v0.6.23 S2: the bar axis labels rise from 6 pt
       doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
       bars.forEach((d, di) => {
         if (di % labelStep !== 0) return;
