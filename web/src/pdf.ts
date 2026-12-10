@@ -590,7 +590,7 @@ export const FLOW_PRINT_LABEL_PT = 7; // v0.6.23 S2: raised from 6 pt (the reada
 export const FLOW_PRINT_LINE_H = (FLOW_PRINT_LABEL_PT * 25.4 * 1.15) / 72; // jsPDF's line height at 6 pt (lineHeightFactor 1.15)
 export const FLOW_PRINT_TEXT_W = 92; // the text column: 20 .. 112 mm
 export const FLOW_PRINT_TRACK_LEFT = PDF_CHART_LEFT + FLOW_PRINT_TEXT_W + 6; // the track: 118 .. 277 mm
-export const FLOW_PRINT_BAR_H = 3;
+export const FLOW_PRINT_BAR_H = 3.4; // v0.6.23 S7: ruled presence parameter (was 3.0 mm on the 6.07 mm pitch)
 const FLOW_PRINT_ROW_PAD = 0.6;
 const FLOW_PRINT_SEP = " · ";
 interface FlowPrintSeg { text: string; x: number; bad: boolean }
@@ -650,8 +650,8 @@ function drawPrintFlow(doc: jsPDF, T: PdfThemePalette, flow: DeckFlow, y: number
     doc.rect(xAt(s.startPct), mid - FLOW_PRINT_BAR_H / 2, Math.max(0.3, (s.spanPct / 100) * trackW), FLOW_PRINT_BAR_H, "F");
     // the dashed connector stubs: in from the row top to the bar, out from the bar to the row bottom
     doc.setDrawColor(T.mut[0], T.mut[1], T.mut[2]);
-    doc.setLineWidth(0.2);
-    doc.setLineDashPattern([0.6, 0.8], 0);
+    doc.setLineWidth(0.3); // v0.6.23 S7: ruled 0.3 mm stubs (was 0.2 mm)
+    doc.setLineDashPattern([0.8, 0.8], 0); // v0.6.23 S7: ruled dash (was [0.6, 0.8])
     if (i > 0) doc.line(xAt(flow.steps[i - 1].endPct), top, xAt(flow.steps[i - 1].endPct), mid - FLOW_PRINT_BAR_H / 2);
     if (i < flow.steps.length - 1) doc.line(xAt(s.endPct), mid + FLOW_PRINT_BAR_H / 2, xAt(s.endPct), top + rows[i].h);
     doc.setLineDashPattern([], 0);
