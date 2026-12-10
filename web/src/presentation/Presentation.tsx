@@ -44,9 +44,11 @@ function ScenarioTargetBars(props: { chart: ScenarioTargetChart; currency: Curre
             return <rect key={p.label} data-target-bar={p.label} x={x.toFixed(2)} y={(100 - h).toFixed(2)} width={barW.toFixed(2)} height={h.toFixed(2)} fill="#34d399" />;
           })}
         </svg>
+        {/* v0.6.24 Task F (W34): each label is geometrically bound to its bar's slot — positioned at
+            the same composed center the svg bar draws at, never a flex-flow list. */}
         <ul className="scenario-target-labels">
-          {chart.points.map((p) => (
-            <li key={p.label} data-target-label={p.label} className="scenario-target-label">
+          {chart.points.map((p, i) => (
+            <li key={p.label} data-target-label={p.label} className="scenario-target-label" style={{ left: `${targetX(i)}%`, width: `${slot}%` }}>
               <span className="row-name">{p.label}</span>
               {/* v0.6.9 Task F (finding W28): the solved-mode payment values render through the
                   magnitude-aware feeForDisplay (the pinned target strings "€1,4 M" et al.). */}
@@ -72,9 +74,10 @@ function ScenarioTargetBars(props: { chart: ScenarioTargetChart; currency: Curre
         })}
         {breakX !== null && <line data-testid="scenario-break-even-marker" x1={breakX.toFixed(2)} x2={breakX.toFixed(2)} y1={0} y2={100} stroke="#e8b84b" strokeWidth={2} vectorEffect="non-scaling-stroke" />}
       </svg>
+      {/* v0.6.24 Task F (W34): evaluated mode binds each label to its bar's composed slot center as well. */}
       <ul className="scenario-target-labels">
-        {chart.points.map((p) => (
-          <li key={p.label} data-target-label={p.label} data-met={p.met ? "true" : "false"} className="scenario-target-label">
+        {chart.points.map((p, i) => (
+          <li key={p.label} data-target-label={p.label} data-met={p.met ? "true" : "false"} className="scenario-target-label" style={{ left: `${targetX(i)}%`, width: `${slot}%` }}>
             <span className="row-name">{p.label} target</span>
             <span className="row-value">{p.met ? "met" : "not met"}</span>
           </li>
@@ -270,14 +273,14 @@ export function Presentation(props: { inputs: ModelInputs; result: ModelResult |
               <div data-testid="deck-chart-slot" data-slide-chart="operations">
                 {/* v0.6.18 Task A: the yearly operating burn — the deck model's own series (the engine's
                     per-year operating amounts), rendered as bars at the entry unit; nothing is recomputed. */}
-                <RecoveryBars series={sl.chart.data} values={sl.chart.values} peakFor={peakFor} kicker={sl.chart.kicker} periodNote="Each bar is one program year of operating cost." basis="annual" />
+                <RecoveryBars series={sl.chart.data} values={sl.chart.values} forced={sl.chart.forcedLabels} peakFor={peakFor} kicker={sl.chart.kicker} periodNote="Each bar is one program year of operating cost." basis="annual" />
               </div>
             )}
             {sl.name === "recovery" && result !== null && (
               <div data-testid="deck-chart-slot" data-slide-chart="recovery">
                 {/* v0.6.18 Task H1: the annual basis by default; the month level only on request (the toggle below recomposes the
                     deck series; nothing is recomputed here) */}
-                <RecoveryBars series={sl.chart?.data ?? []} values={sl.chart?.values} peakFor={peakFor} kicker={recoveryKicker} periodNote={sl.chart?.periodNote} basis={sl.chart?.basis ?? "annual"} />
+                <RecoveryBars series={sl.chart?.data ?? []} values={sl.chart?.values} forced={sl.chart?.forcedLabels} peakFor={peakFor} kicker={recoveryKicker} periodNote={sl.chart?.periodNote} basis={sl.chart?.basis ?? "annual"} />
                 <button data-action="recovery-monthly" onClick={() => setRecoveryMonthly((v) => !v)}>{recoveryMonthly ? "Show annual" : "Show monthly"}</button>
               </div>
             )}

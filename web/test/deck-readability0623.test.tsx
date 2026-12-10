@@ -78,12 +78,18 @@ describe("v0.6.23 S4: the per-bar value labels on the recovery and operations sl
     const step = Math.max(1, Math.ceil(n / 12));
     const valueLabels = slide.querySelectorAll('[data-testid="bar-value-label"]');
     expect(valueLabels.length).toBe(n);
+    // v0.6.24 Task E re-anchor: the value labels follow the same union as the year labels — the cadence
+    // plus the deck model's forced label indexes (first, last, peak, jump years) always render.
+    const demo = shorePowerProgram(); // the loader-preset "load-demo" fixture
+    const rec = deckOf(demo).slides.find((sl) => sl.name === "recovery")!;
+    const forced = new Set(rec.chart?.forcedLabels ?? []);
+    const visible = (k: number) => k % step === 0 || forced.has(k);
     let shown = 0;
     valueLabels.forEach((el, k) => {
-      if (k % step === 0) { expect(el.textContent).not.toBe("\u00a0"); shown++; }
+      if (visible(k)) { expect(el.textContent).not.toBe("\u00a0"); shown++; }
       else expect(el.getAttribute("data-thinned")).toBe("true");
     });
-    expect(shown).toBe(Math.ceil(n / step));
+    expect(shown).toBe(rec.chart!.data.filter((_, k) => visible(k)).length);
   });
 
   it("print: the recovery page's trace carries the composed per-bar values", () => {

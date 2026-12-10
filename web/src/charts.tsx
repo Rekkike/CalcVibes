@@ -221,11 +221,16 @@ export function RecoveryBars(props: {
   // v0.6.23 S4: the per-bar value labels, composed by the deck model (one formatted figure per bar);
   // thinned at the same cadence as the year labels, never on the coverage chart.
   values?: string[];
+  // v0.6.24 Task E: forced label indexes (first, last, peak, jump years) that always render.
+  forced?: number[];
 }) {
-  const { series, peakFor, kicker, periodNote, basis = "annual", values } = props;
+  const { series, peakFor, kicker, periodNote, basis = "annual", values, forced } = props;
   const max = Math.max(1, ...series.map((d) => d.value));
   const peakIdx = series.findIndex((d) => d.value === Math.max(...series.map((x) => x.value)));
   const labelStep = Math.max(1, Math.ceil(series.length / 12));
+  // v0.6.24 Task E: the cadence thins only the quiet years — the forced indexes (first, last, peak,
+  // jump years, composed in the deck model) always carry their labels.
+  const showLabel = (k: number) => k % labelStep === 0 || (forced !== undefined && forced.includes(k));
   const colMin = basis === "monthly" ? 6 : 26;
   return (
     <div data-testid="recovery-bars" data-basis={basis} className="chart-block">
@@ -238,12 +243,14 @@ export function RecoveryBars(props: {
           {series.map((d, k) => (
             <div key={k} data-recovery-column={k} data-bucket-width={1} className="recovery-column">
               <span data-testid="peak-label" className={k === peakIdx && d.value > 0 ? "peak-label" + peakEdge(k, series.length) : "peak-label peak-hidden"}>{k === peakIdx && d.value > 0 ? `${peakFor(d.value)} in ${d.label}` : "\u00a0"}</span>
-              <svg viewBox={`0 0 10 ${Math.max(1, Math.round((d.value / max) * 100))}`} preserveAspectRatio="none" aria-hidden="true" className="recovery-bar-svg">
-                <rect x={0} y={0} width={10} height={Math.max(1, Math.round((d.value / max) * 100))} fill={CHART_COLORS.inflowBar} rx={2} />
+              {/* v0.6.24 Task D: one fixed viewBox for every bar — the bar height is the true share of
+                  the max, so a zero-income year renders NO bar (the old per-bar viewBox filled the svg). */}
+              <svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true" className="recovery-bar-svg">
+                <rect x={0} y={0} width={10} height={Math.max(0, Math.round((d.value / max) * 100))} fill={CHART_COLORS.inflowBar} rx={2} />
               </svg>
-              <span data-testid="bar-year-label" {...(k % labelStep !== 0 ? { "data-thinned": "true" } : {})} className="bar-year-label">{k % labelStep === 0 ? d.label : "\u00a0"}</span>
+              <span data-testid="bar-year-label" {...(!showLabel(k) ? { "data-thinned": "true" } : {})} className="bar-year-label">{showLabel(k) ? d.label : "\u00a0"}</span>
               {values !== undefined && (
-                <span data-testid="bar-value-label" {...(k % labelStep !== 0 ? { "data-thinned": "true" } : {})} className="bar-value-label">{k % labelStep === 0 ? values[k] : "\u00a0"}</span>
+                <span data-testid="bar-value-label" {...(!showLabel(k) ? { "data-thinned": "true" } : {})} className="bar-value-label">{showLabel(k) ? values[k] : "\u00a0"}</span>
               )}
             </div>
           ))}

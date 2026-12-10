@@ -16,6 +16,18 @@ export interface DeckFigure {
   disclosure?: string;
 }
 
+// v0.6.24 Task E: the forced label indexes for a per-year bar series — the first and last year, the
+// peak, and every jump year (a year whose value exceeds the previous year's) — composed once in the
+// deck model so the screen and print routes label the same years.
+function forcedLabelIndexes(data: { value: number }[]): number[] {
+  const n = data.length;
+  if (n === 0) return [];
+  const peakIdx = data.findIndex((d) => d.value === Math.max(...data.map((x) => x.value)));
+  const forced = new Set<number>([0, n - 1, peakIdx]);
+  for (let k = 1; k < n; k++) if (data[k].value > data[k - 1].value) forced.add(k);
+  return [...forced].sort((a, b) => a - b);
+}
+
 export interface DeckChartSlot {
   kind: "donut" | "bars" | "rows" | "coverage" | "hurdle";
   data: { label: string; value: number }[];
@@ -31,6 +43,9 @@ export interface DeckChartSlot {
   // data); the renderers thin them at the established cadence. Composed on the recovery and operations
   // charts only — never the coverage chart.
   values?: string[];
+  // v0.6.24 Task E: the forced label indexes (first year, last year, peak, every jump year) that always
+  // carry their year and value labels regardless of the thinning cadence; composed once here.
+  forcedLabels?: number[];
   // v0.6.23 S5: the coverage crossing composed once here ("break-even <year>"), rendered on both routes.
   crossingLabel?: string | null;
   // v0.6.8 Task G: the deck model emits the chart's kicker (an action title naming the varied
@@ -545,7 +560,7 @@ export function deckSlides(
     title: recoveryTitle,
     body: recoveryBody,
     disclosures: recoveryDisclosures,
-    chart: { kind: "bars", data: recoverySeries.data, values: recoverySeries.data.map((d) => money(d.value)), kicker: recoverySeries.kicker, basis: recoverySeries.basis, periodNote: recoverySeries.periodNote },
+    chart: { kind: "bars", data: recoverySeries.data, values: recoverySeries.data.map((d) => money(d.value)), forcedLabels: forcedLabelIndexes(recoverySeries.data), kicker: recoverySeries.kicker, basis: recoverySeries.basis, periodNote: recoverySeries.periodNote },
   });
 
   // v0.6.22 Task B: the flow slide — composed after recovery, present whenever a result exists
@@ -987,7 +1002,7 @@ function operationsSlide(result: ModelResult, money: (v: number) => string, star
     title: `The operating lines add ${money(result.operatingTotal)} of running cost over ${years} ${years === 1 ? "year" : "years"}`,
     body,
     disclosures: ["The tariff recovers the total program cost, capital and operating together; no income is attributable to the operating lines alone, so no income is paired with them on this slide."],
-    chart: { kind: "bars", data: burn, values: burn.map((b) => money(b.value)), kicker: "The operating cost per year" },
+    chart: { kind: "bars", data: burn, values: burn.map((b) => money(b.value)), forcedLabels: forcedLabelIndexes(burn), kicker: "The operating cost per year" },
   };
 }
 // v0.6.23 S9: one grid slide composed from an engine-emitted grid. The totals are sums of the emitted

@@ -215,6 +215,7 @@ describe("Task R5: CHART-WHOLE / CHART-PURPOSE", () => {
     const { shorePowerProgram } = await import("../src/state.js");
     const { computeModel } = await import("../src/engine.js");
     const { yearHeader } = await import("../src/state.js");
+    const { deckSlides } = await import("../src/deck.js");
     const result = computeModel(shorePowerProgram());
     render(<App />);
     fireEvent.click(byAction("load-demo"));
@@ -228,11 +229,16 @@ describe("Task R5: CHART-WHOLE / CHART-PURPOSE", () => {
     // calendar years through the loader-preset start year 2026.
     expect(yearLabels.length).toBe(result.yearly.length);
     const thinStep = Math.ceil(yearLabels.length / 12);
-    expect(Array.from(yearLabels).filter((l) => (l as SVGTextElement).getAttribute("data-thinned") !== "true").length).toBe(12);
+    // v0.6.24 Task E re-anchor: the cadence thins only the quiet years — the deck model's forced label
+    // indexes (first, last, peak, jump years) always render alongside the cadence.
+    const chart = deckSlides(shorePowerProgram(), result, { startYear: 2026, entryUnit: "thousands" }).slides.find((s) => s.name === "recovery")!.chart!;
+    const forced = new Set(chart.forcedLabels ?? []);
+    const visible = (k: number) => k % thinStep === 0 || forced.has(k);
+    expect(Array.from(yearLabels).filter((l) => (l as SVGTextElement).getAttribute("data-thinned") !== "true").length).toBe(chart.data.filter((_, k) => visible(k)).length);
     for (let k = 0; k < yearLabels.length; k++) {
       const labelEl = yearLabels[k] as SVGTextElement;
       const expected = yearHeader(k + 1, 2026);
-      if (k % thinStep !== 0) {
+      if (!visible(k)) {
         expect(labelEl.textContent).toBe("\u00a0");
         expect(labelEl.getAttribute("data-thinned")).toBe("true");
       } else {

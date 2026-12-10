@@ -105,7 +105,16 @@ describe("v0.6.18 H1: a short span and a very long span", () => {
     expect(parseFloat(grid.style.minWidth)).toBe(23 * 26);
     expect(slide.querySelector('[data-testid="recovery-scroll"]')).toBeTruthy();
     const labels = Array.from(slide.querySelectorAll('[data-testid="bar-year-label"]'));
-    expect(labels.filter((l) => l.getAttribute("data-thinned") === "true")).toHaveLength(11);
+    // v0.6.24 Task E re-anchor: the cadence thins only the quiet years — the deck model's forced
+    // indexes (first, last, peak, jump years) always render, so the thinned count is the remainder.
+    const chart = recovery(landNewbuildProject()).chart!;
+    const step = Math.max(1, Math.ceil(chart.data.length / 12));
+    const forced = new Set(chart.forcedLabels ?? []);
+    const expectedThinned = chart.data.filter((_, k) => k % step !== 0 && !forced.has(k)).length;
+    expect(labels.filter((l) => l.getAttribute("data-thinned") === "true")).toHaveLength(expectedThinned);
+    expect(labels.filter((l) => l.getAttribute("data-thinned") !== "true")).toHaveLength(23 - expectedThinned);
+    expect(chart.forcedLabels).toContain(0);
+    expect(chart.forcedLabels).toContain(22);
     expect(Array.from(slide.querySelectorAll('[data-testid="peak-label"]')).filter((el) => el.textContent !== " ")).toHaveLength(1);
   });
 });

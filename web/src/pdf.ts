@@ -1193,6 +1193,10 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
       // the slot count with a proportional inter-bar gap.
       const geo = chartSlots(bars.length);
       const labelStep = Math.max(1, Math.ceil(bars.length / 14));
+      // v0.6.24 Task E: the print route thins only the quiet years — the deck model's forced label
+      // indexes (first, last, peak, jump years) always print, same union as the screen renderer.
+      const forced = slide.chart.forcedLabels;
+      const showLabel = (di: number) => di % labelStep === 0 || (forced !== undefined && forced.includes(di));
       const peakIdx = bars.findIndex((d) => d.value === chartMax);
       if (slide.chart.kicker !== undefined) {
         doc.setFontSize(8);
@@ -1217,7 +1221,7 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
       doc.setFontSize(7); // v0.6.23 S2: the bar axis labels rise from 6 pt
       doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
       bars.forEach((d, di) => {
-        if (di % labelStep !== 0) return;
+        if (!showLabel(di)) return;
         doc.text(d.label, geo.x(di) + geo.barW / 2, y + 48, { align: "center" });
         if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(d.label);
       });
@@ -1228,7 +1232,7 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
         doc.setFontSize(7);
         doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
         bars.forEach((d, di) => {
-          if (di % labelStep !== 0 || vals[di] === undefined) return;
+          if (!showLabel(di) || vals[di] === undefined) return;
           doc.text(vals[di], geo.x(di) + geo.barW / 2, y + 53, { align: "center", maxWidth: geo.barW + 6 });
           if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(vals[di]);
         });
