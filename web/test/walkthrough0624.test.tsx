@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render, fireEvent } from "@testing-library/react";
 import { App } from "../src/App.js";
 import { deckSlides } from "../src/deck.js";
-import { computeModel, verdictSentence } from "../src/engine.js";
+import { computeModel, deckMoneyForDisplay, verdictSentence } from "../src/engine.js";
 import { buildDeckPdf } from "../src/pdf.js";
 import { demoProject, landNewbuildProject } from "../src/state.js";
 import type { ModelInputs } from "../../core/src/types.js";
@@ -200,5 +200,144 @@ describe("v0.6.24 Task F (W34): the scenario target labels are bound to their ba
       expect(el.style.width).toBe(`${slot}%`);
       expect(el.getAttribute("data-target-label")).toBe(chart.points[i].label);
     });
+  });
+});
+
+describe("v0.6.24 Task G (W35): the deal slide's signed per-year cashflow row", () => {
+  it("the deck composes the signed series once from result.yearly — the full span, inflow minus cost", () => {
+    const inputs = landNewbuildProject();
+    const result = computeModel(inputs);
+    const deck = deckSlides(inputs, result, { startYear: null });
+    const deal = deck.slides.find((s) => s.name === "deal")!;
+    const bars = deal.summaryCharts!.find((c) => c.kind === "bars")!;
+    expect(bars.signed).toBe(true);
+    expect(bars.data.map((d) => d.value)).toEqual(result.yearly.map((y) => y.inflow - y.cost));
+    expect(bars.data.length).toBe(result.yearly.length); // the full span from the project start
+    expect(bars.data.some((d) => d.value < 0)).toBe(true); // the early cost years are negative
+    expect(bars.kicker).toBe("The yearly cash flow");
+  });
+
+  it("screen: negative years render below the axis, positive value labels above, negative below; print: the trace carries the signed values", () => {
+    const inputs = landNewbuildProject();
+    const result = computeModel(inputs);
+    const deck = deckSlides(inputs, result, { startYear: null, entryUnit: "thousands" });
+    const deal = deck.slides.find((s) => s.name === "deal")!;
+    const bars = deal.summaryCharts!.find((c) => c.kind === "bars")!;
+    render(<App />);
+    fireEvent.click(byAction("load-multi-lease-demo"));
+    fireEvent.click(byAction("present"));
+    const dealEl = document.querySelector('[data-slide-name="deal"]') as HTMLElement;
+    const cf = dealEl.querySelector('[data-testid="cashflow-bars"]') as HTMLElement;
+    expect(cf).toBeTruthy();
+    const cols = Array.from(cf.querySelectorAll("[data-cashflow-column]")) as HTMLElement[];
+    expect(cols.length).toBe(bars.data.length);
+    const below = cols.filter((c) => c.getAttribute("data-signed") === "below");
+    expect(below.length).toBe(bars.data.filter((d) => d.value < 0).length);
+    // a negative year's value label sits in the below slot, a positive year's in the above slot
+    const negIdx = bars.data.findIndex((d) => d.value < 0);
+    const posIdx = bars.data.findIndex((d) => d.value > 0);
+    const step = Math.max(1, Math.ceil(bars.data.length / 12));
+    const forced = new Set(bars.forcedLabels ?? []);
+    const shown = (k: number) => k % step === 0 || forced.has(k);
+    if (shown(negIdx)) expect(cols[negIdx].querySelector('[data-testid="cashflow-value-below"]')?.textContent).toBe(bars.values![negIdx]);
+    if (shown(posIdx)) expect(cols[posIdx].querySelector('[data-testid="cashflow-value-above"]')?.textContent).toBe(bars.values![posIdx]);
+    // print route: the signed values and year labels land in the deal page's trace
+    const trace = { drawnTitles: [] as string[], drawnFigures: [] as string[][] };
+    buildDeckPdf(deck, inputs.projectName, trace);
+    const di = deck.slides.findIndex((s) => s.name === "deal");
+    const printed = trace.drawnFigures[di].join("|");
+    for (const d of bars.data) expect(printed).toContain(d.label);
+    const negVal = bars.values![negIdx];
+    expect(printed).toContain(negVal);
+  });
+});
+
+describe("v0.6.24 Task H (W36): the grids render every year column, two bands on overflow", () => {
+  // a 27-year span: the base program's 23 years extended by an evaluated lease running to year 27
+  const fixture27 = (): ModelInputs => ({
+    ...landNewbuildProject(),
+    contracts: [...(landNewbuildProject().contracts ?? []), { id: "k27", label: "Horizon extension lease", startYear: 8, termYears: 19, paymentsPerYear: 12, graceYears: 0, escalationPerYear: 0, balloon: 0, mode: "evaluated" as const, reinvestments: [] }],
+  });
+
+  it("a 27-year fixture composes 27 year columns and the screen segments into two bands, each with header and totals", async () => {
+    const inputs = fixture27();
+    const result = computeModel(inputs);
+    expect(result.yearly.length).toBe(27);
+    const deck = deckSlides(inputs, result, { startYear: null });
+    for (const name of ["grid-cost", "grid-collections"]) {
+      const slide = deck.slides.find((s) => s.name === name)!;
+      expect(slide.grid!.years.length).toBe(27);
+      expect(slide.grid!.rows.every((r) => r.amounts.length === 27)).toBe(true);
+    }
+    // screen: the loaded multi-lease demo (23 years) also overflows — two bands, every column, no thinning
+    const demoInputs = landNewbuildProject();
+    const demoDeck = deckSlides(demoInputs, computeModel(demoInputs), { startYear: null });
+    const demoYears = demoDeck.slides.find((s) => s.name === "grid-cost")!.grid!.years.length;
+    render(<App />);
+    fireEvent.click(byAction("load-multi-lease-demo"));
+    fireEvent.click(byAction("present"));
+    for (let i = 0; i < 40; i++) fireEvent.keyDown(window, { key: "ArrowRight" }); // the appendix slides
+    const grids = Array.from(document.querySelectorAll('[data-testid="deck-grid"]')) as HTMLElement[];
+    expect(grids.length).toBe(2);
+    for (const g of grids) {
+      const bands = Array.from(g.querySelectorAll("[data-grid-band]")) as HTMLElement[];
+      expect(bands.length).toBe(2); // overflow: first half on top, second half below
+      const headerCells = (b: HTMLElement) => Array.from(b.querySelectorAll("thead th")).filter((th) => th.textContent !== "Line" && th.textContent !== "Total");
+      expect(headerCells(bands[0]).length + headerCells(bands[1]).length).toBe(demoYears); // EVERY year column renders
+      for (const b of bands) expect(b.querySelectorAll("[data-grid-totals]").length).toBe(1); // totals repeated per band
+      expect(g.querySelectorAll("[data-thinned]").length).toBe(0); // the thinning is retired
+    }
+  });
+
+  it("print: every year label and every cell value lands in the grid pages' trace (no skipping)", () => {
+    const inputs = fixture27();
+    const result = computeModel(inputs);
+    const deck = deckSlides(inputs, result, { startYear: null });
+    const trace = { drawnTitles: [] as string[], drawnFigures: [] as string[][] };
+    buildDeckPdf(deck, inputs.projectName, trace);
+    for (const name of ["grid-cost", "grid-collections"]) {
+      const slide = deck.slides.find((s) => s.name === name)!;
+      const gi = deck.slides.findIndex((s) => s.name === name);
+      const printed = trace.drawnFigures[gi].join("|");
+      for (const y of slide.grid!.years) expect(printed).toContain(y);
+      for (const r of slide.grid!.rows) {
+        for (let k = 0; k < 27; k++) {
+          const a = r.amounts[k];
+          expect(printed).toContain(a === 0 ? "\u2014" : r.values[k]);
+        }
+      }
+    }
+  });
+});
+
+describe("v0.6.24 Task I (W37): the events-strip semantics on a multi-contract fixture with an overlapping start", () => {
+  it("each contract's start jump is its own collections-grid row's amount at the start year; both overlapping starts seat; ends at the last payment year", () => {
+    const inputs = landNewbuildProject(); // k1 and k2 both start in year 3 — the overlapping start
+    const result = computeModel(inputs);
+    const deal = deckSlides(inputs, result, { startYear: null }).slides.find((s) => s.name === "deal")!;
+    const starts = (deal.events ?? []).filter((e) => e.kind === "contract-start");
+    expect(starts.length).toBe(2);
+    expect(starts.every((e) => e.year === 3)).toBe(true); // the overlapping start year seats both events
+    for (const c of result.contractsInfo ?? []) {
+      const ownRow = result.collectionsGrid.find((r) => r.kind === "contract" && r.id === c.id)!;
+      const ev = starts.find((e) => e.label.includes(c.label))!;
+      const jump = ownRow.amounts[c.startYear - 1];
+      expect(ev.value).toContain(`+${deckMoneyForDisplay(jump, (inputs.currency ?? "NOK") as "NOK", "ones")}`);
+      const end = (deal.events ?? []).find((e) => e.kind === "contract-end" && e.label.includes(c.label))!;
+      expect(end.year).toBe(Math.ceil((c.endMonth - 12 / c.paymentsPerYear) / 12));
+      // and the end is NOT one spacing past the last payment year
+      expect(end.year).toBeLessThanOrEqual(Math.ceil(c.lastCollectionMonth / 12));
+    }
+  });
+});
+
+describe("v0.6.24 Task J (W32): the book-grid horizon note", () => {
+  it("the app's book grid carries the horizon-end note", () => {
+    render(<App />);
+    fireEvent.click(byAction("load-demo"));
+    fireEvent.click(byNav("detail")); // the Read > Detail view carries the book grid
+    const book = document.querySelector('[data-testid="book-grid"]') as HTMLElement;
+    expect(book.querySelector('[data-testid="book-horizon-note"]')?.textContent)
+      .toBe("At the horizon end the remaining book does not enter the cash flows when the residual is zero.");
   });
 });

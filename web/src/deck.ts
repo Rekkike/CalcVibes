@@ -46,6 +46,9 @@ export interface DeckChartSlot {
   // v0.6.24 Task E: the forced label indexes (first year, last year, peak, every jump year) that always
   // carry their year and value labels regardless of the thinning cadence; composed once here.
   forcedLabels?: number[];
+  // v0.6.24 Task G (W35): a signed per-year cashflow series — the bars draw above the axis for positive
+  // years and below it for negative ones, the value labels print above positive bars and below negative.
+  signed?: boolean;
   // v0.6.23 S5: the coverage crossing composed once here ("break-even <year>"), rendered on both routes.
   crossingLabel?: string | null;
   // v0.6.8 Task G: the deck model emits the chart's kicker (an action title naming the varied
@@ -663,14 +666,18 @@ export function deckSlides(
       tiles.push({ label: "Minimum DSCR", value: dscrTwoForDisplay(result.financing.minDscr.value), tone: result.financing.minDscr.value >= 1.0 ? "ok" : "bad", disclosure: `in ${yearHeader(result.financing.minDscr.year, startYear)}`, rawValue: result.financing.minDscr.value });
     }
   }
-  // the deal slide's inflow bars are always the annual basis (the monthly request applies to the recovery slide)
-  const annualRecovery = composeRecoverySeries(result, startYear, false);
+  // v0.6.24 Task G (W35, the user's ruled direction): the deal slide's bars become the per-year CASHFLOW
+  // over the full span from the project start — the engine-emitted yearly net (inflow minus cost), the
+  // early cost years included as negative bars below the axis. Composed once here from result.yearly;
+  // nothing recomputed. The kicker re-anchors from "Even payments spread the recovery" (disclosed: that
+  // wording described the inflow series, not this signed row).
+  const cashflowSeries = result.yearly.map((y, k) => ({ label: yearHeader(k + 1, startYear), value: y.inflow - y.cost }));
   const summaryCharts: DeckChartSlot[] = [
     { kind: "hurdle", solved: result.paymentAmount !== null, ...(result.achievedIrr === null ? { achievedMissing: true } : {}), data: [
       { label: "Target", value: inputs.targetIrr },
       { label: "Achieved", value: (result.achievedIrr ?? 0) * 100 },
     ] },
-    { kind: "bars", data: annualRecovery.data, kicker: annualRecovery.kicker, basis: "annual", periodNote: annualRecovery.periodNote },
+    { kind: "bars", signed: true, data: cashflowSeries, values: cashflowSeries.map((d) => money(d.value)), forcedLabels: forcedLabelIndexes(cashflowSeries), kicker: "The yearly cash flow", basis: "annual", periodNote: "Each bar is one program year: collections minus costs. Negative years sit below the axis." },
   ];
   if (result.residualDisclosure !== null && result.residualDisclosure !== undefined) {
     // v0.6.5 Task A (W8): the deck composes its sale disclosure from structured fields through the
@@ -704,9 +711,14 @@ export function deckSlides(
     dealEvents.push({ kind: "first-inflow", label: "First collections", value: yearHeader(firstInflowYear, startYear), year: firstInflowYear });
   }
   for (const c of result.contractsInfo ?? []) {
-    const jump = (annualRecovery.data[c.startYear - 1]?.value ?? 0) - (annualRecovery.data[c.startYear - 2]?.value ?? 0);
+    // v0.6.24 Task I (W37, per Task 0): the start jump is the CONTRACT'S OWN first-year contribution — its
+    // collections-grid row's amount at the start year — never the net series delta. The end event seats at
+    // the LAST PAYMENT year (endMonth is the exclusive boundary, one spacing past the last slot; the last
+    // payment year is ceil((endMonth - 12/paymentsPerYear)/12)).
+    const ownRow = result.collectionsGrid.find((r) => r.kind === "contract" && r.id === c.id);
+    const jump = ownRow?.amounts[c.startYear - 1] ?? 0;
     dealEvents.push({ kind: "contract-start", label: `${c.label} starts`, value: jump > 0 ? `+${money(jump)} in ${yearHeader(c.startYear, startYear)}` : yearHeader(c.startYear, startYear), year: c.startYear });
-    const endYear = Math.ceil(c.endMonth / 12);
+    const endYear = Math.ceil((c.endMonth - 12 / c.paymentsPerYear) / 12);
     dealEvents.push({ kind: "contract-end", label: `${c.label} ends`, value: yearHeader(endYear, startYear), year: endYear });
   }
   for (const kind of ["balloon", "residual"] as const) {

@@ -19,7 +19,7 @@ import { App } from "../src/App.js";
 import { deckSlides } from "../src/deck.js";
 import { computeModel, deckMoneyForDisplay } from "../src/engine.js";
 import { buildDeckPdf, PDF_CHART_LEFT, PDF_CHART_RIGHT } from "../src/pdf.js";
-import { DECISION_DISCLOSURE, demoProject, shorePowerProgram, solarParkProject, yearHeader } from "../src/state.js";
+import { DECISION_DISCLOSURE, demoProject, landNewbuildProject, shorePowerProgram, solarParkProject, yearHeader } from "../src/state.js";
 import type { DeckSlide } from "../src/deck.js";
 
 const byAction = (v: string) => document.querySelector('[data-action="' + v + '"]') as HTMLElement;
@@ -152,9 +152,23 @@ describe("v0.6.23 S6: the deal-at-a-glance events strip", () => {
     // sorted by year
     const years = (deal.events ?? []).map((e) => e.year);
     expect(years).toEqual([...years].sort((a, b) => a - b));
-    // a contract start carries its jump size
+    // v0.6.24 Task I re-anchor: the start jump is the contract's OWN collections-grid row amount at its
+    // start year, pinned on the multi-contract fixture (the shore-power program collects through tariff
+    // rows, so its contract start seats the year only).
     const start = (deal.events ?? []).find((e) => e.kind === "contract-start")!;
-    expect(start.value).toContain(" in ");
+    expect(start.year).toBe(3);
+    const multiInputs = landNewbuildProject();
+    const multiResult = computeModel(multiInputs);
+    const multiDeal = slideOf(multiInputs, "deal");
+    const c0 = (multiResult.contractsInfo ?? [])[0];
+    const ownRow = multiResult.collectionsGrid.find((row) => row.kind === "contract" && row.id === c0.id)!;
+    const jump = ownRow.amounts[c0.startYear - 1];
+    const mStart = (multiDeal.events ?? []).find((e) => e.kind === "contract-start" && e.label.includes(c0.label))!;
+    expect(mStart.value).toBe(`+${deckMoneyForDisplay(jump, (multiInputs.currency ?? "NOK") as "NOK", "ones")} in Year ${c0.startYear}`);
+    // the end event seats at the LAST PAYMENT year, not one year past it
+    const lastPayYear = Math.ceil((c0.endMonth - 12 / c0.paymentsPerYear) / 12);
+    const mEnd = (multiDeal.events ?? []).find((e) => e.kind === "contract-end" && e.label.includes(c0.label))!;
+    expect(mEnd.year).toBe(lastPayYear);
   });
 
   it("both routes render the strip: the screen list and the print event line", () => {

@@ -588,53 +588,111 @@ export function FlowCoverage(props: { flow: DeckFlow }) {
   );
 }
 
+// v0.6.24 Task G (W35, the user's ruled direction): the signed per-year cashflow row — one bar per
+// program year over the full span, the early cost years below the axis. The axis sits at its true share
+// of the signed range (zeroY), positive bars draw upward in the inflow ink, negative bars downward in
+// the cost ink, positive value labels print above their bar and negative ones below the year labels.
+// Composed once in the deck model; nothing is recomputed here.
+export function CashflowBars(props: {
+  series: { label: string; value: number }[];
+  values?: string[];
+  forced?: number[];
+  kicker?: string;
+  periodNote?: string;
+}) {
+  const { series, values, forced, kicker, periodNote } = props;
+  const maxAbove = Math.max(0, ...series.map((d) => d.value));
+  const maxBelow = Math.max(0, ...series.map((d) => -d.value));
+  const span = Math.max(1e-12, maxAbove + maxBelow);
+  const zeroY = (maxBelow / span) * 100;
+  const labelStep = Math.max(1, Math.ceil(series.length / 12));
+  const showLabel = (k: number) => k % labelStep === 0 || (forced !== undefined && forced.includes(k));
+  const colMin = 26;
+  return (
+    <div data-testid="cashflow-bars" data-signed="true" className="chart-block">
+      {kicker !== undefined && <p data-testid="chart-kicker" className="chart-kicker">{kicker}</p>}
+      {periodNote !== undefined && <p data-testid="recovery-period-note" className="muted recovery-period-note">{periodNote}</p>}
+      <div data-testid="recovery-scroll" className="recovery-scroll">
+        <div className="recovery-grid" style={{ minWidth: `${series.length * colMin}px` }}>
+          {series.map((d, k) => {
+            const pos = d.value >= 0;
+            const h = pos
+              ? (maxAbove > 0 ? (d.value / maxAbove) * zeroY : 0)
+              : (maxBelow > 0 ? (-d.value / maxBelow) * (100 - zeroY) : 0);
+            return (
+              <div key={k} data-cashflow-column={k} data-signed={pos ? "above" : "below"} className="recovery-column">
+                <span data-testid="cashflow-value-above" className="bar-value-label cashflow-value-above">{pos && showLabel(k) && values !== undefined ? values[k] : "\u00a0"}</span>
+                <svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true" className="recovery-bar-svg cashflow-bar-svg">
+                  <line x1={0} x2={10} y1={zeroY} y2={zeroY} stroke="rgba(148,163,184,0.6)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+                  <rect x={0} y={pos ? zeroY - h : zeroY} width={10} height={h} fill={pos ? CHART_COLORS.inflowBar : CHART_COLORS.costBar} rx={2} />
+                </svg>
+                <span data-testid="bar-year-label" {...(!showLabel(k) ? { "data-thinned": "true" } : {})} className="bar-year-label">{showLabel(k) ? d.label : "\u00a0"}</span>
+                <span data-testid="cashflow-value-below" className="bar-value-label cashflow-value-below">{!pos && showLabel(k) && values !== undefined ? values[k] : "\u00a0"}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // v0.6.23 S9: the yearly detail matrix on the deck slide — the shaded matrix form of the controller's
 // candidate, adopted: the lines as rows, the years as columns, the cell shade carrying the amount
-// (the stage accent at a fraction of the row's max), the values shown where they fit and thinned at
-// the established ceil(n/12) cadence on a long span, the em-dash zero convention, the line totals and
-// the per-year totals. Composed once in the deck model; nothing is recomputed here.
+// (the stage accent at a fraction of the row's max), the em-dash zero convention, the line totals and
+// the per-year totals. Composed once in the deck model; nothing is recomputed here. v0.6.24 Task H:
+// every year column renders (the thinning retired); a long span segments into two bands.
 export function GridMatrix(props: { grid: DeckGrid }) {
   const { grid } = props;
   const n = grid.years.length;
-  const step = Math.max(1, Math.ceil(n / 12));
   const shade = (a: number) => `rgba(56, 189, 248, ${(a <= 0 ? 0 : 0.08 + 0.55 * (a / grid.maxAmount)).toFixed(3)})`;
+  // v0.6.24 Task H (W36, the user's ruled direction): EVERY year column renders — the ceil(n/12)
+  // column thinning is retired. When the columns overflow the usable width (more years than the
+  // established cadence ceiling of 12), the matrix segments into two bands, the first half on top and
+  // the second half below, each band carrying its own header and its own totals row (the user's stated
+  // form, using the empty space; no skipping anywhere).
+  const mid = Math.ceil(n / 2);
+  const bands: [number, number][] = n > 12 ? [[0, mid], [mid, n]] : [[0, n]];
+  const renderBand = (from: number, to: number, bi: number) => (
+    <table data-grid-band={bi} data-band-from={from} data-band-to={to}>
+      <thead>
+        <tr>
+          <th className="grid-name-col sticky-col">Line</th>
+          {grid.years.slice(from, to).map((y, j) => (
+            <th key={from + j} className="table-value-cell">{y}</th>
+          ))}
+          <th className="table-value-cell">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {grid.rows.map((r) => (
+          <tr key={`${r.kind}-${r.id}`} data-grid-row={`${r.kind}:${r.id}`}>
+            <td className="grid-name-col sticky-col">{r.name}</td>
+            {r.amounts.slice(from, to).map((a, j) => (
+              <td key={from + j} className="table-value-cell" style={{ background: shade(a) }}>
+                {a === 0 ? "\u2014" : r.values[from + j]}
+              </td>
+            ))}
+            <td className="table-value-cell">{r.total}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr data-grid-totals="true">
+          <td className="grid-name-col sticky-col">Total</td>
+          {grid.yearTotals.slice(from, to).map((t, j) => (
+            <td key={from + j} className="table-value-cell">{t}</td>
+          ))}
+          <td className="table-value-cell">{grid.grandTotal}</td>
+        </tr>
+      </tfoot>
+    </table>
+  );
   return (
     <div data-testid="deck-grid" className="chart-block deck-grid">
       <p data-testid="chart-kicker" className="chart-kicker deck-grid-kicker">{grid.kicker}</p>
       <div className="grid-scroll deck-grid-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th className="grid-name-col sticky-col">Line</th>
-              {grid.years.map((y, k) => (
-                <th key={k} className="table-value-cell" {...(k % step !== 0 ? { "data-thinned": "true" } : {})}>{k % step === 0 ? y : "\u00a0"}</th>
-              ))}
-              <th className="table-value-cell">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {grid.rows.map((r) => (
-              <tr key={`${r.kind}-${r.id}`} data-grid-row={`${r.kind}:${r.id}`}>
-                <td className="grid-name-col sticky-col">{r.name}</td>
-                {r.amounts.map((a, k) => (
-                  <td key={k} className="table-value-cell" style={{ background: shade(a) }} {...(k % step !== 0 ? { "data-thinned": "true" } : {})}>
-                    {k % step === 0 ? (a === 0 ? "\u2014" : r.values[k]) : "\u00a0"}
-                  </td>
-                ))}
-                <td className="table-value-cell">{r.total}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr data-grid-totals="true">
-              <td className="grid-name-col sticky-col">Total</td>
-              {grid.yearTotals.map((t, k) => (
-                <td key={k} className="table-value-cell" {...(k % step !== 0 ? { "data-thinned": "true" } : {})}>{k % step === 0 ? t : "\u00a0"}</td>
-              ))}
-              <td className="table-value-cell">{grid.grandTotal}</td>
-            </tr>
-          </tfoot>
-        </table>
+        {bands.map(([from, to], bi) => renderBand(from, to, bi))}
       </div>
     </div>
   );

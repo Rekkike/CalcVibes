@@ -716,12 +716,10 @@ const mixToward = (a: [number, number, number], b: [number, number, number], t: 
   [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as [number, number, number];
 function drawPrintGrid(doc: jsPDF, T: PdfThemePalette, g: import("./deck.js").DeckGrid, y0: number, nextPage: () => number, trace?: DeckPdfTrace): number {
   const n = Math.max(1, g.years.length);
-  const step = Math.max(1, Math.ceil(n / 12));
   const nameRight = 82;
   const plotLeft = 82;
   const plotRight = 255;
   const totRight = PDF_CHART_RIGHT; // 277
-  const colW = (plotRight - plotLeft) / n;
   const rowH = 4.8;
   const push = (t: string) => { if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(t); };
   let y = y0;
@@ -730,68 +728,75 @@ function drawPrintGrid(doc: jsPDF, T: PdfThemePalette, g: import("./deck.js").De
   doc.text(g.kicker, PDF_CHART_LEFT, y);
   push(g.kicker);
   y += 5;
-  const header = () => {
-    doc.setFontSize(6);
-    doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
-    doc.text("Line", PDF_CHART_LEFT, y);
-    for (let k = 0; k < n; k++) {
-      if (k % step !== 0) continue;
-      doc.text(g.years[k], plotLeft + (k + 0.5) * colW, y, { align: "center", maxWidth: colW + 2 });
-      push(g.years[k]);
+  // v0.6.24 Task H (W36, the user's ruled direction): EVERY year column prints — the ceil(n/12)
+  // column thinning is retired. When the columns overflow the usable width (a column under 4 mm,
+  // i.e. more than 43 years), the matrix segments into two bands, the first half on top and the
+  // second half below, each band carrying its own header and its own totals row, inside W32.
+  const mid = Math.ceil(n / 2);
+  const bands: [number, number][] = n > 43 ? [[0, mid], [mid, n]] : [[0, n]];
+  for (const [from, to] of bands) {
+    const m = to - from;
+    const colW = (plotRight - plotLeft) / m;
+    const header = () => {
+      doc.setFontSize(6);
+      doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
+      doc.text("Line", PDF_CHART_LEFT, y);
+      for (let k = from; k < to; k++) {
+        doc.text(g.years[k], plotLeft + (k - from + 0.5) * colW, y, { align: "center", maxWidth: colW + 2 });
+        push(g.years[k]);
+      }
+      doc.text("Total", totRight, y, { align: "right" });
+      doc.setDrawColor(T.hairline[0], T.hairline[1], T.hairline[2]);
+      doc.line(PDF_CHART_LEFT, y + 1.2, totRight, y + 1.2);
+      doc.setDrawColor(0, 0, 0);
+      y += 3.6;
+    };
+    header();
+    for (const r of g.rows) {
+      if (y + rowH > 185) { y = nextPage(); header(); }
+      // the shaded cells
+      for (let k = from; k < Math.min(to, r.amounts.length); k++) {
+        const a = r.amounts[k];
+        if (a <= 0) continue;
+        const frac = a / g.maxAmount;
+        const c = mixToward(T.capital, T.page, 1 - frac);
+        doc.setFillColor(c[0], c[1], c[2]);
+        doc.rect(plotLeft + (k - from) * colW + 0.1, y + 0.3, Math.max(0.3, colW - 0.2), rowH - 1, "F");
+      }
+      // the row name and total
+      doc.setFontSize(7);
+      doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
+      doc.text(doc.splitTextToSize(r.name, nameRight - PDF_CHART_LEFT - 2) as string[], PDF_CHART_LEFT, y + 3.2);
+      doc.text(r.total, totRight, y + 3.2, { align: "right" });
+      push(r.name);
+      push(r.total);
+      // every value prints (em-dash zero convention)
+      doc.setFontSize(6);
+      for (let k = from; k < Math.min(to, r.amounts.length); k++) {
+        const a = r.amounts[k];
+        const txt = a === 0 ? "\u2014" : r.values[k];
+        doc.text(txt, plotLeft + (k - from + 0.5) * colW, y + 3.2, { align: "center", maxWidth: colW + 2 });
+        push(txt);
+      }
+      y += rowH;
     }
-    doc.text("Total", totRight, y, { align: "right" });
-    doc.setDrawColor(T.hairline[0], T.hairline[1], T.hairline[2]);
-    doc.line(PDF_CHART_LEFT, y + 1.2, totRight, y + 1.2);
-    doc.setDrawColor(0, 0, 0);
-    y += 3.6;
-  };
-  header();
-  for (const r of g.rows) {
+    // the totals row for this band
     if (y + rowH > 185) { y = nextPage(); header(); }
-    // the shaded cells
-    for (let k = 0; k < Math.min(n, r.amounts.length); k++) {
-      const a = r.amounts[k];
-      if (a <= 0) continue;
-      const frac = a / g.maxAmount;
-      const c = mixToward(T.capital, T.page, 1 - frac);
-      doc.setFillColor(c[0], c[1], c[2]);
-      doc.rect(plotLeft + k * colW + 0.1, y + 0.3, Math.max(0.3, colW - 0.2), rowH - 1, "F");
-    }
-    // the row name and total
+    doc.setFont("helvetica", "bold");
     doc.setFontSize(7);
     doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
-    doc.text(doc.splitTextToSize(r.name, nameRight - PDF_CHART_LEFT - 2) as string[], PDF_CHART_LEFT, y + 3.2);
-    doc.text(r.total, totRight, y + 3.2, { align: "right" });
-    push(r.name);
-    push(r.total);
-    // the values at the shown cadence (em-dash zero convention)
+    doc.text("Total", PDF_CHART_LEFT, y + 3.2);
+    doc.text(g.grandTotal, totRight, y + 3.2, { align: "right" });
+    push("Total");
+    push(g.grandTotal);
     doc.setFontSize(6);
-    for (let k = 0; k < Math.min(n, r.amounts.length); k++) {
-      if (k % step !== 0) continue;
-      const a = r.amounts[k];
-      const txt = a === 0 ? "\u2014" : r.values[k];
-      doc.text(txt, plotLeft + (k + 0.5) * colW, y + 3.2, { align: "center", maxWidth: colW + 2 });
-      push(txt);
+    for (let k = from; k < to; k++) {
+      doc.text(g.yearTotals[k], plotLeft + (k - from + 0.5) * colW, y + 3.2, { align: "center", maxWidth: colW + 2 });
+      push(g.yearTotals[k]);
     }
-    y += rowH;
+    doc.setFont("helvetica", "normal");
+    y += rowH + 2;
   }
-  // the totals row
-  if (y + rowH > 185) { y = nextPage(); header(); }
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(7);
-  doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
-  doc.text("Total", PDF_CHART_LEFT, y + 3.2);
-  doc.text(g.grandTotal, totRight, y + 3.2, { align: "right" });
-  push("Total");
-  push(g.grandTotal);
-  doc.setFontSize(6);
-  for (let k = 0; k < n; k++) {
-    if (k % step !== 0) continue;
-    doc.text(g.yearTotals[k], plotLeft + (k + 0.5) * colW, y + 3.2, { align: "center", maxWidth: colW + 2 });
-    push(g.yearTotals[k]);
-  }
-  doc.setFont("helvetica", "normal");
-  y += rowH + 2;
   doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
   return y - y0;
 }
@@ -1040,9 +1045,72 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
           });
           y = labY + 2;
         } else if (sc.kind === "bars" && sc.data.length > 0) {
+          const geo = chartSlots(sc.data.length);
+          if (sc.signed === true) {
+            // v0.6.24 Task G (W35, the user's ruled direction): the deal slide's signed cashflow row —
+            // the full span from the project start, negative years below the axis, positive value
+            // labels above their bars, negative ones below the year labels; all inside the W32 body.
+            const maxAbove = Math.max(0, ...sc.data.map((d) => d.value));
+            const maxBelow = Math.max(0, ...sc.data.map((d) => -d.value));
+            const span = Math.max(1e-12, maxAbove + maxBelow);
+            const zeroYmm = y + 30 * (maxBelow / span);
+            const barH = (d: { value: number }, di: number) => {
+              const pos = d.value >= 0;
+              return pos
+                ? (maxAbove > 0 ? (d.value / maxAbove) * (zeroYmm - y) : 0)
+                : (maxBelow > 0 ? (-d.value / maxBelow) * (y + 30 - zeroYmm) : 0);
+            };
+            doc.setDrawColor(148, 163, 184);
+            doc.setLineWidth(0.3);
+            doc.line(PDF_CHART_LEFT, zeroYmm, PDF_CHART_RIGHT, zeroYmm);
+            doc.setLineWidth(0.2);
+            doc.setDrawColor(0, 0, 0);
+            sc.data.forEach((d, di) => {
+              const pos = d.value >= 0;
+              const h = barH(d, di);
+              doc.setFillColor(...(pos ? T.barPos : T.bad));
+              doc.rect(geo.x(di), pos ? zeroYmm - h : zeroYmm, geo.barW, h, "F");
+            });
+            doc.setFontSize(7); // v0.6.23 S2: the bar axis labels rise from 6 pt
+            doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
+            sc.data.forEach((d, di) => {
+              doc.text(d.label, geo.x(di) + geo.barW / 2, y + 34, { align: "center", maxWidth: geo.barW + 2 });
+              if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(d.label);
+            });
+            if (sc.values !== undefined) {
+              doc.setFontSize(6);
+              sc.data.forEach((d, di) => {
+                const pos = d.value >= 0;
+                const h = barH(d, di);
+                const vy = pos ? zeroYmm - h - 1 : y + 37; // positive above the bar, negative below the year labels
+                doc.text(sc.values![di], geo.x(di) + geo.barW / 2, vy, { align: "center", maxWidth: geo.barW + 2 });
+                if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(sc.values![di]);
+              });
+            }
+            // v0.6.23 S6 + v0.6.24 Task G: the deal-at-a-glance events seat as gold markers on the
+            // cashflow axis plus the event strip beneath, inside the W32 body.
+            if (slide.events !== undefined && slide.events.length > 0) {
+              doc.setDrawColor(T.gold[0], T.gold[1], T.gold[2]);
+              doc.setLineWidth(0.5);
+              for (const e of slide.events) {
+                const ei = Math.min(sc.data.length - 1, Math.max(0, e.year - 1));
+                const ex = Math.min(PDF_CHART_RIGHT, Math.max(PDF_CHART_LEFT, geo.x(ei) + geo.barW / 2));
+                doc.line(ex, zeroYmm - 1.5, ex, zeroYmm + 1.5);
+              }
+              doc.setLineWidth(0.2);
+              doc.setDrawColor(0, 0, 0);
+              doc.setFontSize(7);
+              doc.setTextColor(T.gold[0], T.gold[1], T.gold[2]);
+              const strip = `The deal at a glance: ${slide.events.map((e) => `${e.label}: ${e.value}`).join(" · ")}`;
+              const stripLines = doc.splitTextToSize(strip, PDF_CHART_WIDTH) as string[];
+              doc.text(stripLines, PDF_CHART_LEFT, y + 41);
+              if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(strip);
+              y += stripLines.length * 3.4 + 4;
+            }
+            y += 45;
+          } else {
           const chartMax = Math.max(1, ...sc.data.map((d) => d.value));
           const peakIdx = sc.data.findIndex((d) => d.value === chartMax);
-          const geo = chartSlots(sc.data.length);
           sc.data.forEach((d, di) => {
             const h = (d.value / chartMax) * 26;
             doc.setFillColor(T.barPos[0], T.barPos[1], T.barPos[2]);
@@ -1081,6 +1149,7 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
           doc.text(peakText, geo.x(peakIdx) + geo.barW / 2, y + 26 - (chartMax / chartMax) * 26 - 2, { align: "center" });
           if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(peakText);
           y += 38;
+          }
         }
       }
     }

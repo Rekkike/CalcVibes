@@ -175,7 +175,8 @@ describe("Task G: SUMMARY-TILES / SUMMARY-CHARTS / SUMMARY-EDGES", () => {
     for (let i = 0; i < 6; i++) fireEvent.keyDown(window, { key: "ArrowRight" });
     const summary = document.querySelector('[data-testid="summary-charts"]') as HTMLElement;
     expect(summary.querySelector('[data-summary-chart="hurdle"] [data-testid="hurdle-plot"]')).toBeTruthy();
-    expect(summary.querySelector('[data-summary-chart="bars"] [data-testid="recovery-bars"]')).toBeTruthy();
+    // v0.6.24 Task G re-anchor: the deal slide's bars slot is the signed cashflow row
+    expect(summary.querySelector('[data-summary-chart="bars"] [data-testid="cashflow-bars"]')).toBeTruthy();
     expect(summary.querySelectorAll('[data-testid="hurdle-plot"] [data-testid="hurdle-target-dot"]').length).toBe(1);
   });
 
