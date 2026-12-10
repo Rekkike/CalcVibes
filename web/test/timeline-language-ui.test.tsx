@@ -50,7 +50,9 @@ describe("v0.6.13.3 Task C: the deck slide", () => {
       const inp = make();
       const deck = deckSlides(inp, computeModel(inp), { startYear: null });
       const slide = deck.slides.find((s) => s.name === "timeline")!;
-      expect(slide.disclosures).toEqual([DECISION_DISCLOSURE]);
+      // v0.6.23 S3: the methodology disclaimer demoted to the slide's footer note on both routes
+    expect(slide.disclosures).toEqual([]);
+    expect(slide.footerNotes).toEqual([DECISION_DISCLOSURE]);
       const gates = slide.body.filter((f) => /^DP\d$/.test(f.label));
       expect(gates.map((g) => g.label)).toEqual(["DP1", "DP2", "DP3", "DP4", "DP5", "DP6", "DP7", "DP8"]);
       gates.forEach((g, i) => expect(g.value.startsWith(DECISION_POINT_SET[i].title + " — ")).toBe(true));

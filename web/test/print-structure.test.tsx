@@ -11,11 +11,11 @@ describe("Task B: full-deck print rendering", () => {
     fireEvent.click(byAction("load-demo"));
     fireEvent.click(byAction("present"));
     const slides = document.querySelectorAll('[data-testid="presentation"] .deck-slide');
-    expect(slides.length).toBe(11);
+    expect(slides.length).toBe(13); // v0.6.23 S9 re-anchor
     const names = Array.from(slides).map((s) => (s as HTMLElement).getAttribute("data-slide-name"));
-    expect(names).toEqual(["title", "summary", "investment", "timeline", "operations", "recovery", "flow", "coverage", "returns", "deal", "scenarios"]); // v0.6.22 re-anchor: the flow slide after recovery
+    expect(names).toEqual(["title", "summary", "investment", "timeline", "operations", "recovery", "flow", "coverage", "returns", "deal", "scenarios", "grid-cost", "grid-collections"]); // v0.6.23 S9 re-anchor: the appendix grid slides
     const active = Array.from(slides).map((s) => (s as HTMLElement).getAttribute("data-slide-active"));
-    expect(active).toEqual(["true", "false", "false", "false", "false", "false", "false", "false", "false", "false", "false"]);
+    expect(active).toEqual(Array.from({ length: 13 }, (_, i) => (i === 0 ? "true" : "false"))); // v0.6.23 S9 re-anchor: thirteen slides
     // navigation chrome per slide: header and footer
     for (const s of slides) {
       expect((s as HTMLElement).querySelector(".deck-slide-header")).toBeTruthy();

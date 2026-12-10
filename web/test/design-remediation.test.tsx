@@ -87,7 +87,7 @@ describe("v0.6R — the prototype-pinned infographic layer", () => {
     expect(stage.querySelector('[data-testid="stage-gold-line"]')?.getAttribute("stroke")).toBe("#e8b84b");
     expect(slide.querySelector('[data-testid="crossing-caption"]')).toBeTruthy();
     const caption = slide.querySelector('[data-testid="crossing-caption"]')?.textContent ?? "";
-    expect(caption).not.toMatch(/\d/);
+    expect(caption).toMatch(/break-even .+\d|break-even \d/); // v0.6.23 S5: the caption now names the break-even year
     const css = fs.readFileSync("src/index.css", "utf8");
     expect(css).toMatch(/\[data-testid="presentation"\] \.stage-returns-svg\s*\{[^}]*height:\s*150px/);
     expect(css).toMatch(/\[data-testid="presentation"\] \.deck-slide\b[^{]*\{[^}]*min-height/);
@@ -108,7 +108,7 @@ describe("v0.6R — the prototype-pinned infographic layer", () => {
     fireEvent.click(byAction("load-demo"));
     fireEvent.click(byAction("present"));
     const kickers = document.querySelectorAll('[data-testid="slide-kicker"]');
-    expect(kickers.length).toBe(10); // v0.6.18 re-anchor: the operations slide adds a ninth numbered kicker; v0.6.22: the flow slide adds a tenth
+    expect(kickers.length).toBe(12); // v0.6.23 S9 re-anchor: the two appendix grid slides add kickers 11 and 12
     expect(kickers[0].textContent).toMatch(/^01 — /);
     const titleMetrics = document.querySelector('[data-testid="title-metrics"]') as HTMLElement;
     expect(titleMetrics).toBeTruthy();
@@ -153,10 +153,10 @@ describe("v0.6R — the prototype-pinned infographic layer", () => {
 
   it("VERSION-CURRENT: the rendered label equals the constant equals v0.6R", async () => {
     const { VERSION } = await import("../src/engine.js");
-    expect(VERSION).toBe("v0.6.22.2");
+    expect(VERSION).toBe("v0.6.23");
     render(<App />);
     expect(document.querySelector('[data-testid="version"]')?.textContent).toBe(VERSION);
-    expect(document.querySelector('[data-testid="version"]')?.textContent).toBe("v0.6.22.2");
+    expect(document.querySelector('[data-testid="version"]')?.textContent).toBe("v0.6.23");
   });
 
   it("CHART-TRACE and ACTION-TITLES stand: the signed chart values equal the engine yearly rows; the deck titles carry no figures on the coverage slide (v0.6.7 re-anchor: the port demo)", () => {

@@ -316,10 +316,10 @@ describe("v0.6.2 chunk 2: the deck scenarios summary slide (Round 23 supplement 
     const demo = demoProject();
     const result = computeModel(demo);
     const deck = deckSlides(demo, result, { startYear: null, entryUnit: "ones", scenarioTargets: [5, 7], scenarioTerms: [20, 25], scenarioBalloons: [0, 100000] });
-    expect(deck.slides.length).toBe(9); // v0.6.22 re-anchor: the flow slide
+    expect(deck.slides.length).toBe(11); // v0.6.23 S9 re-anchor: the two appendix grid slides
     const sce = deck.slides[8];
     expect(sce.name).toBe("scenarios");
-    expect(sce.kickerNumber).toBe("08");
+    expect(sce.kickerNumber).toBe("08"); // the scenarios slide keeps its slot and kicker; the grids append after it
     const cellAtTerm = computeModel({ ...demo, repayment: { ...demo.repayment, termYears: 20 } }).paymentAmount;
     const rangeFig = sce.body.find((f) => f.label === "Payment range across the set terms");
     expect(rangeFig).toBeTruthy();
@@ -340,7 +340,7 @@ describe("v0.6.2 chunk 2: the deck scenarios summary slide (Round 23 supplement 
     const { demoProject } = await import("../src/state.js");
     const demo = demoProject();
     const deck = deckSlides(demo, computeModel(demo), { startYear: null, entryUnit: "ones" });
-    expect(deck.slides.length).toBe(8); // v0.6.22 re-anchor
+    expect(deck.slides.length).toBe(10); // v0.6.23 S9 re-anchor
     expect(deck.slides.map((s) => s.name)).not.toContain("scenarios");
     expect(deck.provenance?.join(" ")).toContain("no scenarios set");
   });
@@ -351,7 +351,7 @@ describe("v0.6.2 chunk 2: the deck scenarios summary slide (Round 23 supplement 
     fireEvent.click(byAction("present"));
     expect(document.querySelectorAll('[data-slide-name="scenarios"]').length).toBe(0);
     expect(document.querySelector('[data-testid="deck-provenance"]')?.textContent).toContain("no scenarios set");
-    expect(document.querySelectorAll("[data-dot]").length).toBe(9); // v0.6.18 re-anchor: the operations slide; v0.6.22: the flow slide makes nine
+    expect(document.querySelectorAll("[data-dot]").length).toBe(11); // v0.6.23 S9 re-anchor: the two grid slides make eleven
   });
 
   it("DECK-SCE-1 (app): setting axis values mounts the ninth slide, the kicker, the deck chart, and the dots (v0.6.7 re-anchor: the port project opened via the file route with null axes)", async () => {
@@ -363,9 +363,9 @@ describe("v0.6.2 chunk 2: the deck scenarios summary slide (Round 23 supplement 
     fireEvent.click(byAction("present"));
     expect(document.querySelectorAll('[data-slide-name="scenarios"]').length).toBe(1);
     const scenariosSlide = document.querySelector('[data-slide-name="scenarios"]') as HTMLElement;
-    expect(scenariosSlide.querySelector('[data-testid="slide-kicker"]')?.textContent).toMatch(/^09 — /); // v0.6.18 re-anchor: the operations slide shifts the scenarios kicker; v0.6.22: the flow slide shifts it again
+    expect(scenariosSlide.querySelector('[data-testid="slide-kicker"]')?.textContent).toMatch(/^09 — /); // unchanged: the scenarios slide keeps kicker 09; the grid slides take 10 and 11
     expect(scenariosSlide.querySelector('[data-slide-chart="scenarios"]')).toBeTruthy();
-    expect(document.querySelectorAll("[data-dot]").length).toBe(10); // v0.6.18 re-anchor: the operations slide; v0.6.22: the flow slide makes ten
+    expect(document.querySelectorAll("[data-dot]").length).toBe(12); // v0.6.23 S9 re-anchor: the two grid slides make twelve
     expect(document.querySelector('[data-testid="deck-provenance"]')?.textContent).toContain("present");
   });
 
@@ -377,8 +377,8 @@ describe("v0.6.2 chunk 2: the deck scenarios summary slide (Round 23 supplement 
     const result = computeModel(demo);
     const without = deckSlides(demo, result, { startYear: null, entryUnit: "ones" });
     const withAxes = deckSlides(demo, result, { startYear: null, entryUnit: "ones", scenarioTerms: [20] });
-    expect(withAxes.slides.slice(0, 8).map((s) => s.name)).toEqual(without.slides.map((s) => s.name)); // v0.6.22 re-anchor
-    expect(withAxes.slides.slice(0, 8).map((s) => s.kickerNumber)).toEqual(without.slides.map((s) => s.kickerNumber));
+    expect(withAxes.slides.slice(0, 8).map((s) => s.name)).toEqual(without.slides.slice(0, 8).map((s) => s.name)); // v0.6.23 S9 re-anchor: the first eight slots unchanged
+    expect(withAxes.slides.slice(0, 8).map((s) => s.kickerNumber)).toEqual(without.slides.slice(0, 8).map((s) => s.kickerNumber));
     expect(withAxes.slides[8].kickerNumber).toBe("08");
   });
 });

@@ -27,6 +27,12 @@ export interface DeckChartSlot {
   basis?: "annual" | "monthly";
   periodNote?: string;
   crossingX?: number | null;
+  // v0.6.23 S4: the per-bar value labels (the deck formatter's figures, one per data point, parallel to
+  // data); the renderers thin them at the established cadence. Composed on the recovery and operations
+  // charts only — never the coverage chart.
+  values?: string[];
+  // v0.6.23 S5: the coverage crossing composed once here ("break-even <year>"), rendered on both routes.
+  crossingLabel?: string | null;
   // v0.6.8 Task G: the deck model emits the chart's kicker (an action title naming the varied
   // parameter); the hard-coded Presentation line is gone.
   kicker?: string;
@@ -241,6 +247,9 @@ export interface DeckSlide {
   title: string;
   body: DeckFigure[];
   disclosures: string[];
+  // v0.6.23 S3: footer notes — disclosures demoted to the slide foot on both routes (the timeline
+  // methodology disclaimer of record); rendered beneath the slide content, never in the disclosure block
+  footerNotes?: string[];
   chart?: DeckChartSlot;
   insights?: string[];
   verdict?: string;
@@ -255,6 +264,43 @@ export interface DeckSlide {
   gantt?: DeckGantt;
   waterfall?: DeckWaterfall;
   flow?: DeckFlow;
+  // v0.6.23 S9: the yearly detail matrix (the appendix slides), composed from the engine-emitted grid.
+  grid?: DeckGrid;
+  // v0.6.23 S6: the deal slide's discrete events, composed once from the engine-emitted values (never
+  // recomputed): first inflow, contract starts and ends with their jump sizes, the balloon and residual,
+  // the grants, the largest one-off CAPEX spike. year is the 1-based program year for the marker seating.
+  events?: DeckDealEvent[];
+}
+
+export interface DeckDealEvent {
+  kind: "first-inflow" | "contract-start" | "contract-end" | "balloon" | "residual" | "grant" | "capex-spike";
+  label: string;
+  value: string;
+  year: number;
+}
+
+// v0.6.23 S9: a yearly detail grid slide (the appendix). The data is the engine-emitted grid
+// (result.costGrid / result.collectionsGrid), consumed and never recomputed; the row and column
+// totals are sums of the emitted amounts (the flow-pass precedent). The raw amounts ride for the
+// cell shading; the values are the deck formatter's figures. The zero convention is the em-dash.
+export interface DeckGridRow {
+  id: string;
+  name: string;
+  kind: string;
+  amounts: number[];
+  values: string[];
+  totalRaw: number;
+  total: string;
+}
+export interface DeckGrid {
+  kicker: string;
+  years: string[];
+  rows: DeckGridRow[];
+  yearTotalsRaw: number[];
+  yearTotals: string[];
+  grandTotalRaw: number;
+  grandTotal: string;
+  maxAmount: number;
 }
 
 // v0.6.21 Task C: the glosses of record live in the display-helper module (engine.ts) and are
@@ -336,11 +382,13 @@ export function deckSlides(
     const ringTotal = Math.max(1e-12, segs.reduce((a, s) => a + s.value, 0));
     return segs.map((s) => ({ ...s, share: percentOneForDisplay(s.value / ringTotal) }));
   };
-  const SHARE_BASIS = "Percentages are shares of the ring's own total.";
-  const outflowDisclosure = `The outflow ring shows the capital lines${reinvestmentsTotal > 0 ? " plus the reinvestments" : ""}${result.operatingTotal > 0 ? "; the operating lines are excluded (they are part of the total cost and appear on the operations slide)" : ""}. ${SHARE_BASIS}`;
+  // v0.6.23 S3: the share-basis sentence renders once per donut pair — on the first ring (the outflow
+  // donut) only — instead of riding on both donuts' disclosures; the summary slide keeps its no-prose pin.
+  const SHARE_BASIS = " Percentages are shares of the ring's own total.";
+  const outflowDisclosure = `The outflow ring shows the capital lines${reinvestmentsTotal > 0 ? " plus the reinvestments" : ""}${result.operatingTotal > 0 ? "; the operating lines are excluded (they are part of the total cost and appear on the operations slide)" : ""}.${SHARE_BASIS}`;
   const summaryDonuts: DeckDonut[] = [
     { id: "outflows", title: "Outflows — the investment", segments: withShares(outflowSegments), disclosure: outflowDisclosure },
-    { id: "inflows", title: "Inflows — the collections", segments: withShares(inflowSegments), disclosure: inflowDisclosure !== undefined ? `${inflowDisclosure} ${SHARE_BASIS}` : SHARE_BASIS },
+    { id: "inflows", title: "Inflows — the collections", segments: withShares(inflowSegments), disclosure: inflowDisclosure },
   ];
   slides.push({
     name: "summary",
@@ -497,7 +545,7 @@ export function deckSlides(
     title: recoveryTitle,
     body: recoveryBody,
     disclosures: recoveryDisclosures,
-    chart: { kind: "bars", data: recoverySeries.data, kicker: recoverySeries.kicker, basis: recoverySeries.basis, periodNote: recoverySeries.periodNote },
+    chart: { kind: "bars", data: recoverySeries.data, values: recoverySeries.data.map((d) => money(d.value)), kicker: recoverySeries.kicker, basis: recoverySeries.basis, periodNote: recoverySeries.periodNote },
   });
 
   // v0.6.22 Task B: the flow slide — composed after recovery, present whenever a result exists
@@ -535,7 +583,13 @@ export function deckSlides(
     title: coverageTitle,
     body: coverageBody,
     disclosures: [],
-    chart: { kind: "coverage", data: result.yearly.map((y) => ({ label: yearHeader(y.year, startYear), value: y.cumulative })), crossingX: coverageCrossingX },
+    chart: {
+      kind: "coverage",
+      data: result.yearly.map((y) => ({ label: yearHeader(y.year, startYear), value: y.cumulative })),
+      crossingX: coverageCrossingX,
+      // v0.6.23 S5: the crossing year composed once here, rendered on both routes.
+      crossingLabel: coverageCrossingX !== null && coverageCrossingIdx > 0 ? `break-even ${yearHeader(result.yearly[coverageCrossingIdx].year, startYear)}` : null,
+    },
   });
 
   slides.push({
@@ -617,7 +671,49 @@ export function deckSlides(
     label: "To reach the target",
     requiredPayment: result.paymentAmount === null ? null : money(result.paymentAmount),
   };
-  slides.push({ name: "deal", title: dealTitle, body: [], disclosures: dealDisclosures, verdict, tiles, summaryCharts, solverScenario });
+  // v0.6.23 S6: the deal-at-a-glance events, composed once from the engine-emitted values and never
+  // recomputed. The first inflow year reads the same source as the timeline's engine events; the
+  // contract jumps are year-over-year deltas of the composed annual series; the balloon and residual
+  // ride their collections-grid rows; the grants ride the funding view; the CAPEX spike is the largest
+  // single-year amount among the cost rows.
+  const dealEvents: DeckDealEvent[] = [];
+  {
+    const profile = inputs.repayment.collectionsOverrides !== undefined && Object.keys(inputs.repayment.collectionsOverrides).length > 0;
+    let firstInflowYear = result.repaymentStartYear;
+    if (profile) firstInflowYear = Math.ceil(result.firstPaymentMonth / 12);
+    else if ((result.contractsInfo ?? []).length > 0) firstInflowYear = Math.min(...(result.contractsInfo ?? []).map((c) => c.startYear));
+    else if (result.tariffYears.length > 0) firstInflowYear = result.tariffYears[0].year;
+    dealEvents.push({ kind: "first-inflow", label: "First collections", value: yearHeader(firstInflowYear, startYear), year: firstInflowYear });
+  }
+  for (const c of result.contractsInfo ?? []) {
+    const jump = (annualRecovery.data[c.startYear - 1]?.value ?? 0) - (annualRecovery.data[c.startYear - 2]?.value ?? 0);
+    dealEvents.push({ kind: "contract-start", label: `${c.label} starts`, value: jump > 0 ? `+${money(jump)} in ${yearHeader(c.startYear, startYear)}` : yearHeader(c.startYear, startYear), year: c.startYear });
+    const endYear = Math.ceil(c.endMonth / 12);
+    dealEvents.push({ kind: "contract-end", label: `${c.label} ends`, value: yearHeader(endYear, startYear), year: endYear });
+  }
+  for (const kind of ["balloon", "residual"] as const) {
+    const row = result.collectionsGrid.find((r) => r.kind === kind);
+    if (row === undefined) continue;
+    let best = -1;
+    let bestV = 0;
+    row.amounts.forEach((a, k) => { if (a > bestV) { bestV = a; best = k; } });
+    if (best >= 0) dealEvents.push({ kind, label: kind === "balloon" ? "Balloon payment" : "Residual sale", value: `${money(bestV)} in ${yearHeader(best + 1, startYear)}`, year: best + 1 });
+  }
+  for (const r of fundingView?.rows ?? []) {
+    if (r.kind === "grant") dealEvents.push({ kind: "grant", label: `Grant — ${r.label}`, value: `${fee(r.amount)} in ${yearHeader(r.year, startYear)}`, year: r.year });
+  }
+  {
+    let spikeYear = 0;
+    let spikeAmount = 0;
+    let spikeName = "";
+    for (const row of result.costGrid) {
+      if (row.kind !== "cost") continue;
+      row.amounts.forEach((a, k) => { if (a > spikeAmount) { spikeAmount = a; spikeYear = k + 1; spikeName = row.name; } });
+    }
+    if (spikeYear > 0) dealEvents.push({ kind: "capex-spike", label: `One-off CAPEX — ${spikeName}`, value: `${money(spikeAmount)} in ${yearHeader(spikeYear, startYear)}`, year: spikeYear });
+  }
+  dealEvents.sort((a, b) => a.year - b.year);
+  slides.push({ name: "deal", title: dealTitle, body: [], disclosures: dealDisclosures, verdict, tiles, summaryCharts, solverScenario, ...(dealEvents.length > 0 ? { events: dealEvents } : {}) });
 
   // Slide 6 — scenarios summary (v0.6.2 Round 23 supplement ruling; renders only when the user has set at least one axis value)
   const sceTargets = opts.scenarioTargets ?? [];
@@ -627,6 +723,9 @@ export function deckSlides(
   if (anyScenarioSet) {
     const sceBody: DeckFigure[] = [];
     const sceDisclosures: string[] = ["One source: every figure here is computed exactly as the Scenarios tab computes it."];
+    // v0.6.23 S3: the refusal disclosures collect into ONE line naming every refused item (the
+    // per-variant one-liners of record retire; the truth stays, collected)
+    const refusedItems: string[] = [];
     const profileActive = inputs.repayment.collectionsOverrides !== undefined && Object.keys(inputs.repayment.collectionsOverrides).length > 0;
     const tryCompute = (patch: Partial<ModelInputs>): ModelResult | null => {
       try {
@@ -645,15 +744,15 @@ export function deckSlides(
       if (sc.optimistic.result !== null && sc.optimistic.result.paymentAmount !== null) {
         sceBody.push({ label: "Named-set delta, optimistic vs base", value: money(sc.optimistic.result.paymentAmount - basePayment), kind: "money", rawValue: sc.optimistic.result.paymentAmount - basePayment });
       } else if (sc.optimistic.refusal !== null) {
-        sceDisclosures.push("The optimistic scenario could not be computed for this project; see the Scenarios tab.");
+        refusedItems.push("the optimistic scenario");
       }
       if (sc.pessimistic.result !== null && sc.pessimistic.result.paymentAmount !== null) {
         sceBody.push({ label: "Named-set delta, pessimistic vs base", value: money(sc.pessimistic.result.paymentAmount - basePayment), kind: "money", rawValue: sc.pessimistic.result.paymentAmount - basePayment });
       } else if (sc.pessimistic.refusal !== null) {
-        sceDisclosures.push("The pessimistic scenario could not be computed for this project; see the Scenarios tab.");
+        refusedItems.push("the pessimistic scenario");
       }
     } else if (sc.base.refusal !== null) {
-      sceDisclosures.push("The base scenario could not be computed for this project; see the Scenarios tab.");
+      refusedItems.push("the base scenario");
     }
     let chartData: { label: string; value: number }[] = [];
     let chartKicker: string | undefined;
@@ -674,17 +773,17 @@ export function deckSlides(
           // v0.6.8 Task G: the kicker is emitted by the deck model and names the varied parameter.
           chartKicker = "Longer terms lower the payment";
         } else {
-          sceDisclosures.push("The set term values were refused by the engine; see the Scenarios tab.");
+          refusedItems.push("all the set term values");
         }
         if (termPayments.some((x) => x.payment === null)) {
-          sceDisclosures.push("Some term values were refused by the engine; the refused cells render inline on the Scenarios tab.");
+          refusedItems.push("some of the set term values");
         }
       }
       if (sceTargets.length > 0) {
         for (const g of sceTargets) {
           const r = tryCompute({ targetIrr: g });
           if (r === null) {
-            sceDisclosures.push(`The target value ${g} was refused by the engine; see the Scenarios tab.`);
+            refusedItems.push(`the target value ${g}`);
             continue;
           }
           if (r.paymentAmount !== null) {
@@ -710,7 +809,7 @@ export function deckSlides(
             chartKicker = "Larger balloons lower the payment";
           }
         } else {
-          sceDisclosures.push("The set balloon values were refused by the engine; see the Scenarios tab.");
+          refusedItems.push("all the set balloon values");
         }
       }
     }
@@ -746,6 +845,9 @@ export function deckSlides(
         }
       }
     }
+    if (refusedItems.length > 0) {
+      sceDisclosures.push(`Refused by the engine for this project (the refused cells render inline on the Scenarios tab): ${refusedItems.join("; ")}.`);
+    }
     slides.push({
       name: "scenarios",
       title: "The scenarios",
@@ -755,6 +857,13 @@ export function deckSlides(
       ...(targetChart !== undefined ? { targetChart } : {}),
     });
   }
+
+  // v0.6.23 S9: the yearly detail grids join the deck as the appendix, after the scenarios slide. The
+  // cost and collections grids are the engine-emitted result.costGrid and result.collectionsGrid,
+  // consumed and never recomputed; the book and depreciation schedule is excluded by the user's scoping.
+  const gridYears = Math.ceil(result.monthly.length / 12);
+  slides.push(gridSlide("grid-cost", "Appendix — the cost grid", "The cost lines per program year, from the engine's cost grid", result.costGrid, gridYears, startYear, money));
+  slides.push(gridSlide("grid-collections", "Appendix — the collections grid", "The collections streams per program year, from the engine's collections grid", result.collectionsGrid, gridYears, startYear, money));
 
   // v0.6.18 Task A: the numbering adapts to the slide count (the conditional timeline, operations and
   // scenarios slides): two digits, no fixed array.
@@ -875,9 +984,37 @@ function operationsSlide(result: ModelResult, money: (v: number) => string, star
     title: `The operating lines add ${money(result.operatingTotal)} of running cost over ${years} ${years === 1 ? "year" : "years"}`,
     body,
     disclosures: ["The tariff recovers the total program cost, capital and operating together; no income is attributable to the operating lines alone, so no income is paired with them on this slide."],
-    chart: { kind: "bars", data: burn, kicker: "The operating cost per year" },
+    chart: { kind: "bars", data: burn, values: burn.map((b) => money(b.value)), kicker: "The operating cost per year" },
   };
 }
+// v0.6.23 S9: one grid slide composed from an engine-emitted grid. The totals are sums of the emitted
+// amounts; nothing is recomputed beyond summing the grid the engine already emitted.
+function gridSlide(name: string, title: string, kicker: string, rows: { id: string; name: string; kind: string; amounts: number[] }[], years: number, startYear: number | null, money: (v: number) => string): DeckSlide {
+  const gridRows: DeckGridRow[] = rows.map((r) => {
+    const totalRaw = r.amounts.reduce((a, b) => a + b, 0);
+    return { id: r.id, name: r.name, kind: r.kind, amounts: r.amounts, values: r.amounts.map((a) => money(a)), totalRaw, total: money(totalRaw) };
+  });
+  const yearTotalsRaw = Array.from({ length: years }, (_, k) => rows.reduce((a, r) => a + (r.amounts[k] ?? 0), 0));
+  const grandTotalRaw = yearTotalsRaw.reduce((a, b) => a + b, 0);
+  const maxAmount = Math.max(1e-12, ...rows.flatMap((r) => r.amounts));
+  return {
+    name,
+    title,
+    body: [],
+    disclosures: [],
+    grid: {
+      kicker,
+      years: Array.from({ length: years }, (_, k) => yearHeader(k + 1, startYear)),
+      rows: gridRows,
+      yearTotalsRaw,
+      yearTotals: yearTotalsRaw.map((v) => money(v)),
+      grandTotalRaw,
+      grandTotal: money(grandTotalRaw),
+      maxAmount,
+    },
+  };
+}
+
 const startYearOf = (opts: { startYear: number | null }): number | null => opts.startYear;
 
 const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
@@ -978,7 +1115,10 @@ function ganttSlide(inputs: ModelInputs, result: ModelResult, startYear: number 
     name: "timeline",
     title: ganttTitle(spanYears, gates.length, startYear),
     body,
-    disclosures: [DECISION_DISCLOSURE],
+    // v0.6.23 S3: the methodology disclaimer demoted from the disclosure block to the slide's footer
+    // note on both routes; the truth stays rendered, off the disclosure block (disclosed in the report).
+    disclosures: [],
+    footerNotes: [DECISION_DISCLOSURE],
     gantt,
   };
 }

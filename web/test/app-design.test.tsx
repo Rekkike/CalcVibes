@@ -53,7 +53,7 @@ describe("Task A: application-wide design system (structural pins)", () => {
     fireEvent.click(byAction("load-demo"));
     fireEvent.click(byAction("present"));
     const slides = document.querySelectorAll('[data-testid="presentation"] .deck-slide');
-    expect(slides.length).toBe(11);
+    expect(slides.length).toBe(13); // v0.6.23 S9 re-anchor: the two appendix grid slides
     const css = fs.readFileSync("src/index.css", "utf8");
     expect(css).toMatch(/\[data-testid="presentation"\] \.deck-figure-value\s*\{\s*[^}]*text-align:\s*right/);
   });

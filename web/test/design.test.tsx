@@ -77,7 +77,7 @@ describe("Task G: the deck design system (structural pins)", () => {
     const slides = document.querySelectorAll('[data-testid="presentation"] .deck-slide');
     // v0.6.7 re-anchor: the port loader presets the scenario axes, so the deck carries the
     // scenarios slide as an eighth slide; v0.6.13.1: the authored demo timeline adds the Gantt slide, a ninth; v0.6.18: the operations slide (the demo carries operating lines), a tenth; v0.6.22: the flow slide after recovery, an eleventh.
-    expect(slides.length).toBe(11);
+    expect(slides.length).toBe(13); // v0.6.23 S9 re-anchor: the two appendix grid slides
     for (const s of slides) {
       expect((s as HTMLElement).querySelector(".deck-slide-header")).toBeTruthy();
       expect((s as HTMLElement).querySelector(".deck-slide-footer")).toBeTruthy();

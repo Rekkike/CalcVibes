@@ -19,8 +19,8 @@ describe("EX-1 deck content model (base demo, tariff off, financing off, SEK)", 
 
   it("structural pins: seven slides with the names of record (the summary slide per v0.6.4)", () => {
     // v0.6.22 re-anchor: the flow slide composes after recovery
-    expect(deck.slides.length).toBe(8);
-    expect(deck.slides.map((s) => s.name)).toEqual(["title", "summary", "investment", "recovery", "flow", "coverage", "returns", "deal"]);
+    expect(deck.slides.length).toBe(10); // v0.6.23 S9 re-anchor: the two appendix grid slides
+    expect(deck.slides.map((s) => s.name)).toEqual(["title", "summary", "investment", "recovery", "flow", "coverage", "returns", "deal", "grid-cost", "grid-collections"]); // v0.6.23 S9 re-anchor
   });
 
   it("exact title pins (v0.6.4 board-room headlines)", () => {

@@ -32,8 +32,8 @@ describe("v0.6.18 Task A: the conditional operations slide", () => {
   it("OPS-PRESENT: an operating-bearing project mounts the operations slide after the timeline slot, before the recovery; the numbering adapts", () => {
     const d = deckOf(shorePowerProgram());
     const names = d.slides.map((s) => s.name);
-    expect(names).toEqual(["title", "summary", "investment", "timeline", "operations", "recovery", "flow", "coverage", "returns", "deal"]); // v0.6.22 re-anchor: the flow slide after recovery
-    expect(d.slides.filter((s) => s.name !== "title").map((s) => s.kickerNumber)).toEqual(["01", "02", "03", "04", "05", "06", "07", "08", "09"]);
+    expect(names).toEqual(["title", "summary", "investment", "timeline", "operations", "recovery", "flow", "coverage", "returns", "deal", "grid-cost", "grid-collections"]); // v0.6.23 S9 re-anchor: the appendix grid slides
+    expect(d.slides.filter((s) => s.name !== "title").map((s) => s.kickerNumber)).toEqual(["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"]); // v0.6.23 S9: the two grid slides add kickers 10 and 11
     const land = deckOf(landNewbuildProject()).slides.map((s) => s.name);
     expect(land.indexOf("operations")).toBe(land.indexOf("investment") + 2); // the land demo carries a timeline too
   });
@@ -136,7 +136,10 @@ describe("v0.6.18 Task B: the donut percentages and the corrected disclosure", (
     expect(r.disclosure).toBe("The outflow ring shows the capital lines plus the reinvestments; the operating lines are excluded (they are part of the total cost and appear on the operations slide). Percentages are shares of the ring's own total.");
     expect(r.segments.map((s) => s.id)).toContain("reinvestments");
     for (const inp of [shorePowerProgram(), landNewbuildProject(), demoProject()]) {
-      for (const d of slide(inp, "summary")!.donuts!) expect(d.disclosure).toContain("Percentages are shares of the ring's own total.");
+      // v0.6.23 S3: the share-basis sentence renders once per donut pair — on the first ring only
+      const donuts = slide(inp, "summary")!.donuts!;
+      expect(donuts[0].disclosure ?? "").toContain("Percentages are shares of the ring's own total.");
+      expect(donuts[1].disclosure ?? "").not.toContain("Percentages are shares");
       expect(JSON.stringify(deckOf(inp))).not.toContain("shown separately");
     }
   });

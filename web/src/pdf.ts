@@ -7,6 +7,9 @@ import type { DeckModel, DeckDonut, DeckFlow, DeckGantt, DeckLedgerRow, DeckStep
 export interface DeckPdfTrace {
   drawnTitles: string[];
   drawnFigures: string[][];
+  // v0.6.23 S1: the drawn footer string of every page ("slide n of N slides"), so the footer
+  // numbering is pinned through the same seam as the titles and figures.
+  drawnFooters?: string[];
 }
 
 export interface DeckPdfResult {
@@ -100,9 +103,9 @@ export const PDF_THEME_LIGHT: PdfThemePalette = {
   onBar: [255, 255, 255],
   hairline: [229, 229, 234],
   gridline: [240, 240, 243],
-  connector: [150, 150, 150],
-  connectorSoft: [170, 170, 170],
-  flowOut: [150, 150, 150],
+  connector: [120, 120, 120], // v0.6.23 S8: 4.42:1 on white (was 150,150,150 at 2.96:1)
+  connectorSoft: [140, 140, 140], // v0.6.23 S8: 3.36:1 on white (was 170,170,170 at 2.32:1)
+  flowOut: [120, 120, 120], // v0.6.23 S8: 4.42:1 on white (was 150,150,150 at 2.96:1)
   dash: [120, 120, 120],
   ground: [60, 60, 60],
   ok: PRINT_OK,
@@ -132,11 +135,11 @@ export const PDF_THEME_DARK: PdfThemePalette = {
   onBar: [255, 255, 255],
   hairline: [29, 58, 95], // #1d3a5f
   gridline: [30, 50, 72],
-  connector: [71, 89, 111],
-  connectorSoft: [71, 89, 111],
+  connector: [90, 110, 135], // v0.6.23 S8: 3.28:1 on the stage page (was 71,89,111 at 2.39:1)
+  connectorSoft: [90, 110, 135],
   flowOut: [148, 163, 184], // #94a3b8, the app's neutral
-  dash: [71, 89, 111],
-  ground: [71, 89, 111],
+  dash: [90, 110, 135],
+  ground: [90, 110, 135],
   ok: [52, 211, 153], // #34d399 at 8.92:1
   bad: [251, 113, 133], // #fb7185 at 6.37:1
   gold: [232, 184, 75], // #e8b84b at 9.30:1 (the crossing gold)
@@ -583,11 +586,11 @@ function drawPrintColumns(doc: jsPDF, T: PdfThemePalette, columns: DeckStepColum
 // dashed connector carries each running level down into the next row; the zero line runs through every track. A
 // negative remainder and the shortfall years' line print in the bad tone. The caption and the bracketed ledger
 // of authored pairings print beneath.
-export const FLOW_PRINT_LABEL_PT = 6; // the flow print route's established label size
+export const FLOW_PRINT_LABEL_PT = 7; // v0.6.23 S2: raised from 6 pt (the readability pass); FLOW_PRINT_LINE_H derives from this value
 export const FLOW_PRINT_LINE_H = (FLOW_PRINT_LABEL_PT * 25.4 * 1.15) / 72; // jsPDF's line height at 6 pt (lineHeightFactor 1.15)
 export const FLOW_PRINT_TEXT_W = 92; // the text column: 20 .. 112 mm
 export const FLOW_PRINT_TRACK_LEFT = PDF_CHART_LEFT + FLOW_PRINT_TEXT_W + 6; // the track: 118 .. 277 mm
-export const FLOW_PRINT_BAR_H = 3;
+export const FLOW_PRINT_BAR_H = 3.4; // v0.6.23 S7: ruled presence parameter (was 3.0 mm on the 6.07 mm pitch)
 const FLOW_PRINT_ROW_PAD = 0.6;
 const FLOW_PRINT_SEP = " · ";
 interface FlowPrintSeg { text: string; x: number; bad: boolean }
@@ -622,7 +625,8 @@ export function flowPrintHeight(doc: jsPDF, flow: DeckFlow): number {
   doc.setFontSize(7);
   const capLines = (doc.splitTextToSize(flow.caption, PDF_CHART_WIDTH) as string[]).length;
   const ledgerLines = flow.ledger.reduce((a, r) => a + (doc.splitTextToSize(`${r.sourceLabel} -> ${r.useLabel}: ${r.amount} (allocated ${r.allocated})`, PDF_CHART_WIDTH) as string[]).length, 0);
-  return rowsH + 5 + capLines * 3.4 + 2 + ledgerLines * 3.4 + (flow.ledgerOmitted > 0 ? 3.4 : 0) + 2;
+  // v0.6.23 S7: the caption gap is 3.5 mm (was 5) — disclosed deviation keeping the program fixture's flow slide on one page at the ruled 7 pt presence
+  return rowsH + 3.5 + capLines * 3.4 + 2 + ledgerLines * 3.4 + (flow.ledgerOmitted > 0 ? 3.4 : 0) + 2;
 }
 function drawPrintFlow(doc: jsPDF, T: PdfThemePalette, flow: DeckFlow, y: number, trace?: DeckPdfTrace): number {
   const startY = y;
@@ -647,8 +651,8 @@ function drawPrintFlow(doc: jsPDF, T: PdfThemePalette, flow: DeckFlow, y: number
     doc.rect(xAt(s.startPct), mid - FLOW_PRINT_BAR_H / 2, Math.max(0.3, (s.spanPct / 100) * trackW), FLOW_PRINT_BAR_H, "F");
     // the dashed connector stubs: in from the row top to the bar, out from the bar to the row bottom
     doc.setDrawColor(T.mut[0], T.mut[1], T.mut[2]);
-    doc.setLineWidth(0.2);
-    doc.setLineDashPattern([0.6, 0.8], 0);
+    doc.setLineWidth(0.3); // v0.6.23 S7: ruled 0.3 mm stubs (was 0.2 mm)
+    doc.setLineDashPattern([0.8, 0.8], 0); // v0.6.23 S7: ruled dash (was [0.6, 0.8])
     if (i > 0) doc.line(xAt(flow.steps[i - 1].endPct), top, xAt(flow.steps[i - 1].endPct), mid - FLOW_PRINT_BAR_H / 2);
     if (i < flow.steps.length - 1) doc.line(xAt(s.endPct), mid + FLOW_PRINT_BAR_H / 2, xAt(s.endPct), top + rows[i].h);
     doc.setLineDashPattern([], 0);
@@ -677,7 +681,7 @@ function drawPrintFlow(doc: jsPDF, T: PdfThemePalette, flow: DeckFlow, y: number
       });
     });
   });
-  let yy = bottom + 5;
+  let yy = bottom + 3.5; // v0.6.23 S7: see flowPrintHeight
   // the caption and the bracketed ledger lines
   doc.setFontSize(7);
   doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
@@ -701,6 +705,97 @@ function drawPrintFlow(doc: jsPDF, T: PdfThemePalette, flow: DeckFlow, y: number
   return yy - startY + 2;
 }
 
+
+// v0.6.23 S9: the yearly detail matrix on the print route — the same composed grid slot, drawn inside
+// the W32 body (20..277 mm): the name column 20..82, the year columns 82..255, the totals column
+// 255..277. Every cell is shaded by its amount's fraction of the grid's max (the capital ink mixed
+// toward the page); the values print where they fit and thin at the established ceil(n/12) cadence;
+// the zero convention is the em-dash; the line totals and the per-year totals close the matrix. The
+// kicker prints in the gold ink. Long grids break across pages with the header redrawn; nothing clips.
+const mixToward = (a: [number, number, number], b: [number, number, number], t: number): [number, number, number] =>
+  [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as [number, number, number];
+function drawPrintGrid(doc: jsPDF, T: PdfThemePalette, g: import("./deck.js").DeckGrid, y0: number, nextPage: () => number, trace?: DeckPdfTrace): number {
+  const n = Math.max(1, g.years.length);
+  const step = Math.max(1, Math.ceil(n / 12));
+  const nameRight = 82;
+  const plotLeft = 82;
+  const plotRight = 255;
+  const totRight = PDF_CHART_RIGHT; // 277
+  const colW = (plotRight - plotLeft) / n;
+  const rowH = 4.8;
+  const push = (t: string) => { if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(t); };
+  let y = y0;
+  doc.setFontSize(8);
+  doc.setTextColor(T.gold[0], T.gold[1], T.gold[2]);
+  doc.text(g.kicker, PDF_CHART_LEFT, y);
+  push(g.kicker);
+  y += 5;
+  const header = () => {
+    doc.setFontSize(6);
+    doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
+    doc.text("Line", PDF_CHART_LEFT, y);
+    for (let k = 0; k < n; k++) {
+      if (k % step !== 0) continue;
+      doc.text(g.years[k], plotLeft + (k + 0.5) * colW, y, { align: "center", maxWidth: colW + 2 });
+      push(g.years[k]);
+    }
+    doc.text("Total", totRight, y, { align: "right" });
+    doc.setDrawColor(T.hairline[0], T.hairline[1], T.hairline[2]);
+    doc.line(PDF_CHART_LEFT, y + 1.2, totRight, y + 1.2);
+    doc.setDrawColor(0, 0, 0);
+    y += 3.6;
+  };
+  header();
+  for (const r of g.rows) {
+    if (y + rowH > 185) { y = nextPage(); header(); }
+    // the shaded cells
+    for (let k = 0; k < Math.min(n, r.amounts.length); k++) {
+      const a = r.amounts[k];
+      if (a <= 0) continue;
+      const frac = a / g.maxAmount;
+      const c = mixToward(T.capital, T.page, 1 - frac);
+      doc.setFillColor(c[0], c[1], c[2]);
+      doc.rect(plotLeft + k * colW + 0.1, y + 0.3, Math.max(0.3, colW - 0.2), rowH - 1, "F");
+    }
+    // the row name and total
+    doc.setFontSize(7);
+    doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
+    doc.text(doc.splitTextToSize(r.name, nameRight - PDF_CHART_LEFT - 2) as string[], PDF_CHART_LEFT, y + 3.2);
+    doc.text(r.total, totRight, y + 3.2, { align: "right" });
+    push(r.name);
+    push(r.total);
+    // the values at the shown cadence (em-dash zero convention)
+    doc.setFontSize(6);
+    for (let k = 0; k < Math.min(n, r.amounts.length); k++) {
+      if (k % step !== 0) continue;
+      const a = r.amounts[k];
+      const txt = a === 0 ? "\u2014" : r.values[k];
+      doc.text(txt, plotLeft + (k + 0.5) * colW, y + 3.2, { align: "center", maxWidth: colW + 2 });
+      push(txt);
+    }
+    y += rowH;
+  }
+  // the totals row
+  if (y + rowH > 185) { y = nextPage(); header(); }
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7);
+  doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
+  doc.text("Total", PDF_CHART_LEFT, y + 3.2);
+  doc.text(g.grandTotal, totRight, y + 3.2, { align: "right" });
+  push("Total");
+  push(g.grandTotal);
+  doc.setFontSize(6);
+  for (let k = 0; k < n; k++) {
+    if (k % step !== 0) continue;
+    doc.text(g.yearTotals[k], plotLeft + (k + 0.5) * colW, y + 3.2, { align: "center", maxWidth: colW + 2 });
+    push(g.yearTotals[k]);
+  }
+  doc.setFont("helvetica", "normal");
+  y += rowH + 2;
+  doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
+  return y - y0;
+}
+
 export function buildDeckPdf(model: DeckModel, projectName: string): jsPDF;
 export function buildDeckPdf(model: DeckModel, projectName: string, trace?: DeckPdfTrace, theme?: DeckPdfTheme): jsPDF;
 // v0.6.21 W33/W34: the theme parameter defaults to "dark" — the dark stage is the PDF export's
@@ -720,10 +815,15 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
     paintPage();
   };
   paintPage();
+  if (trace) trace.drawnFooters = [];
   model.slides.forEach((slide) => {
     if (trace) trace.drawnFigures.push([]);
+    // v0.6.23 S1: the single increment lives in addPage alone (the v0.6.20 direct doc.addPage form
+    // restored); the per-slide footerPage += 1 retired, which double-incremented every footer since
+    // v0.6.21 (an 8-page export read slides 1, 3, ..., 15 "of 8 slides"). The first slide takes the
+    // already-painted first page as page 1 without an addPage.
     if (footerPage > 0) addPage();
-    footerPage += 1;
+    else footerPage = 1;
     const slideFirstPage = footerPage;
     // v0.6.9 Task G (finding W29): the scenarios slide reserves its block heights before
     // drawing — the body, the disclosures, the rows chart, and the target chart are measured
@@ -878,7 +978,7 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
           const t = sc.data[0].value;
           const a = sc.data[1].value;
           doc.setFontSize(7);
-          doc.setTextColor(50, 50, 50);
+          doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
           doc.text(`Target ${t.toFixed(2)}%`, 24, y);
           doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
           // v0.6.18 (AUD-10): a null achieved IRR reads "—" and draws no achieved dot
@@ -905,7 +1005,7 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
             const sharePct = Math.round((d.value / chartTotal) * 100);
             const valText = deckMoneyForDisplay(d.value, model.currency ?? "SEK", model.unit ?? "ones");
             doc.setFontSize(7);
-            doc.setTextColor(50, 50, 50);
+            doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
             doc.text(`${d.label} ${sharePct}%`, 24, rowY);
             doc.setFillColor(T.capital[0], T.capital[1], T.capital[2]);
             doc.rect(120, rowY - 3, Math.max(0.5, 100 * (d.value / chartTotal)), 4, "F");
@@ -929,7 +1029,7 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
             xAcc += segW;
           });
           doc.setFontSize(7);
-          doc.setTextColor(50, 50, 50);
+          doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
           let labY = y + 12;
           sc.data.forEach((d) => {
             const sharePct = Math.round((d.value / chartTotal) * 100);
@@ -948,12 +1048,32 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
             doc.setFillColor(T.barPos[0], T.barPos[1], T.barPos[2]);
             doc.rect(geo.x(di), y + 30 - h, geo.barW, h, "F");
           });
-          doc.setFontSize(6);
+          doc.setFontSize(7); // v0.6.23 S2: the bar axis labels rise from 6 pt
           doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
           sc.data.forEach((d, di) => {
             doc.text(d.label, geo.x(di) + geo.barW / 2, y + 34, { align: "center", maxWidth: geo.barW + 2 });
             if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(d.label);
           });
+          // v0.6.23 S6: the deal-at-a-glance events seat as gold markers on the bars' axis plus an
+          // event strip beneath, inside the W32 body; the strip text wraps and never clips.
+          if (slide.events !== undefined && slide.events.length > 0) {
+            doc.setDrawColor(T.gold[0], T.gold[1], T.gold[2]);
+            doc.setLineWidth(0.5);
+            for (const e of slide.events) {
+              const ei = Math.min(sc.data.length - 1, Math.max(0, e.year - 1));
+              const ex = Math.min(PDF_CHART_RIGHT, Math.max(PDF_CHART_LEFT, geo.x(ei) + geo.barW / 2));
+              doc.line(ex, y + 30, ex, y + 33.5);
+            }
+            doc.setLineWidth(0.2);
+            doc.setDrawColor(0, 0, 0);
+            doc.setFontSize(7);
+            doc.setTextColor(T.gold[0], T.gold[1], T.gold[2]);
+            const strip = `The deal at a glance: ${slide.events.map((e) => `${e.label}: ${e.value}`).join(" · ")}`;
+            const stripLines = doc.splitTextToSize(strip, PDF_CHART_WIDTH) as string[];
+            doc.text(stripLines, PDF_CHART_LEFT, y + 38);
+            if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(strip);
+            y += stripLines.length * 3.4 + 4;
+          }
           doc.setFontSize(8);
           doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
           const peakText = deckMoneyForDisplay(chartMax, model.currency ?? "SEK", model.unit ?? "ones");
@@ -1012,6 +1132,15 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
       });
       doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
       doc.text("The cumulative line crosses the axis where the outlay is covered.", 120, y + 42, { align: "center", maxWidth: 180 });
+      // v0.6.23 S5: the crossing year composed in the deck model prints at the crossing, in the gold ink.
+      if (slide.chart.crossingLabel != null && slide.chart.crossingX != null) {
+        const cx = Math.min(PDF_CHART_RIGHT - 30, Math.max(PDF_CHART_LEFT + 30, PDF_CHART_LEFT + (slide.chart.crossingX / 100) * PDF_CHART_WIDTH));
+        doc.setFontSize(7);
+        doc.setTextColor(T.gold[0], T.gold[1], T.gold[2]);
+        doc.text(slide.chart.crossingLabel, cx, zeroY - 25, { align: "center", maxWidth: 60 });
+        if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(slide.chart.crossingLabel);
+        doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
+      }
       doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
       y += 50;
     } else if (slide.chart && slide.chart.kind === "rows" && slide.chart.data.length > 0 && slide.waterfall === undefined) {
@@ -1025,7 +1154,7 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
         const sharePct = Math.round((d.value / chartTotal) * 100);
         const valText = deckMoneyForDisplay(d.value, model.currency ?? "SEK", model.unit ?? "ones");
         doc.setFontSize(7);
-        doc.setTextColor(50, 50, 50);
+        doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
         doc.text(`${d.label} ${sharePct}%`, 24, rowY);
         doc.setFillColor(T.capital[0], T.capital[1], T.capital[2]);
         doc.rect(120, rowY - 3, Math.max(0.5, 100 * (d.value / chartTotal)), 4, "F");
@@ -1047,7 +1176,7 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
         const frac = d.value / chartTotal;
         doc.setFillColor(colors[di % colors.length]);
         doc.rect(x0, accY, 60 * frac, 6, "F");
-        doc.setTextColor(50, 50, 50);
+        doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
         doc.setFontSize(8);
         doc.text(`${d.label}`, x0 + 66, accY + 5);
         accY += 10;
@@ -1085,13 +1214,25 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
         doc.setFillColor(T.barPos[0], T.barPos[1], T.barPos[2]);
         doc.rect(geo.x(di), y + 44 - h, geo.barW, h, "F");
       });
-      doc.setFontSize(6);
+      doc.setFontSize(7); // v0.6.23 S2: the bar axis labels rise from 6 pt
       doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
       bars.forEach((d, di) => {
         if (di % labelStep !== 0) return;
         doc.text(d.label, geo.x(di) + geo.barW / 2, y + 48, { align: "center" });
         if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(d.label);
       });
+      // v0.6.23 S4: the per-bar values (composed in the deck model) print beneath the year labels,
+      // thinned at the same cadence, inside the W32 body.
+      if (slide.chart.values !== undefined) {
+        const vals = slide.chart.values;
+        doc.setFontSize(7);
+        doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
+        bars.forEach((d, di) => {
+          if (di % labelStep !== 0 || vals[di] === undefined) return;
+          doc.text(vals[di], geo.x(di) + geo.barW / 2, y + 53, { align: "center", maxWidth: geo.barW + 6 });
+          if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(vals[di]);
+        });
+      }
       if (chartMax > 1 || bars.some((d) => d.value > 0)) {
         const peakText = deckMoneyForDisplay(chartMax, model.currency ?? "SEK", model.unit ?? "ones");
         doc.setFontSize(7);
@@ -1100,7 +1241,7 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
         if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(peakText);
       }
       doc.setFontSize(10);
-      y += 54;
+      y += slide.chart.values !== undefined ? 59 : 54;
     }
     // v0.6.15 Task D: the investment waterfall — the ledger rows, then the stepped columns.
     if (slide.waterfall !== undefined) {
@@ -1131,6 +1272,12 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
       const flowH = flowPrintHeight(doc, slide.flow);
       if (allowBreak && y + flowH > CONTENT_BOTTOM) { addPage(); y = CONTENT_TOP; }
       y += drawPrintFlow(doc, T, slide.flow, y, trace);
+      doc.setFontSize(10);
+    }
+    // v0.6.23 S9: the appendix grid slides print the same composed matrix inside the W32 body.
+    if (slide.grid !== undefined) {
+      if (allowBreak && y + 20 > CONTENT_BOTTOM) { addPage(); y = CONTENT_TOP; }
+      y += drawPrintGrid(doc, T, slide.grid, y, () => { addPage(); return CONTENT_TOP; }, trace);
       doc.setFontSize(10);
     }
     // v0.6.10 Task G.5: the funding breakdown renders through the deck's PDF pipeline — after
@@ -1169,7 +1316,21 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
     doc.setDrawColor(T.hairline[0], T.hairline[1], T.hairline[2]);
     doc.line(14, 190, 283, 190);
     doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
-    doc.text(`${projectName} — slide ${slideFirstPage} of ${total} slides — Generated from the live model`, 14, 195);
+    const footerText = `${projectName} — slide ${slideFirstPage} of ${total} slides — Generated from the live model`;
+    doc.text(footerText, 14, 195);
+    if (trace) trace.drawnFooters?.push(footerText);
+    // v0.6.23 S3: the slide's footer notes (demoted disclosures) draw beneath the hairline, in the
+    // page foot at 7 pt muted, traced with the slide's figures; the content band is never touched.
+    if (slide.footerNotes !== undefined) {
+      doc.setFontSize(7);
+      let fnY = 199.5;
+      for (const note of slide.footerNotes) {
+        const lines = doc.splitTextToSize(note, 269) as string[];
+        doc.text(lines, 14, fnY);
+        if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(note);
+        fnY += lines.length * 3.2 + 0.8;
+      }
+    }
   });
   return doc;
 }

@@ -63,7 +63,8 @@ describe("v0.6.18 AUD-27: the grants are identified, never summed into the bars 
     fireEvent.click(byAction("present"));
     toRecovery();
     const slide = document.querySelector('[data-slide-name="recovery"]') as HTMLElement;
-    expect(slide.querySelector('[data-testid="recovery-period-note"]')!.textContent).toBe("Collections per year, excluding the grants and the interest-free note. Each bar is one program year: the sum of its twelve months.");
+    // v0.6.23: the period note renders once, muted, under the chart — the kicker is not prefixed into it
+    expect(slide.querySelector('[data-testid="recovery-period-note"]')!.textContent).toBe("Each bar is one program year: the sum of its twelve months.");
     expect(slide.textContent).toContain("Grant receipts (identified; not in the bars)");
     const inp = shorePowerProgram();
     const model = deckOf(inp);

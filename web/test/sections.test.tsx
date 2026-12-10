@@ -48,7 +48,7 @@ describe("chunk 7: section parity and presentation", () => {
     expect(warning.textContent).toContain("3 sign changes");
   });
 
-  it("presentation mode navigates eleven slides by keyboard and exits on Escape", () => { // v0.6.22 re-anchor: the flow slide makes eleven
+  it("presentation mode navigates thirteen slides by keyboard and exits on Escape", () => { // v0.6.23 S9 re-anchor: the two appendix grid slides make thirteen
     render(<App />);
     fireEvent.click(byAction("load-demo"));
     fireEvent.click(byAction("present"));
@@ -73,7 +73,11 @@ describe("chunk 7: section parity and presentation", () => {
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(screen.getByTestId("presentation").getAttribute("data-slide")).toBe("10");
     fireEvent.keyDown(window, { key: "ArrowRight" });
-    expect(screen.getByTestId("presentation").getAttribute("data-slide")).toBe("10"); // the flow slide makes eleven
+    expect(screen.getByTestId("presentation").getAttribute("data-slide")).toBe("11");
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByTestId("presentation").getAttribute("data-slide")).toBe("12"); // the second grid slide is the last of thirteen
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByTestId("presentation").getAttribute("data-slide")).toBe("12"); // clamped at the last slide
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByTestId("presentation")).toBeNull();
     expect(byStat("paymentAmount")).toBeTruthy();
