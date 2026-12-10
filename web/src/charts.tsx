@@ -1,5 +1,5 @@
 import type { LineTotal, YearlyRow } from "../../core/src/types.js";
-import type { DeckFlow, DeckGantt, DeckWaterfall } from "./deck.js";
+import type { DeckFlow, DeckGantt, DeckGrid, DeckWaterfall } from "./deck.js";
 import { percentOneForDisplay } from "./engine.js";
 
 export const CHART_COLORS = {
@@ -577,6 +577,58 @@ export function FlowCoverage(props: { flow: DeckFlow }) {
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+// v0.6.23 S9: the yearly detail matrix on the deck slide — the shaded matrix form of the controller's
+// candidate, adopted: the lines as rows, the years as columns, the cell shade carrying the amount
+// (the stage accent at a fraction of the row's max), the values shown where they fit and thinned at
+// the established ceil(n/12) cadence on a long span, the em-dash zero convention, the line totals and
+// the per-year totals. Composed once in the deck model; nothing is recomputed here.
+export function GridMatrix(props: { grid: DeckGrid }) {
+  const { grid } = props;
+  const n = grid.years.length;
+  const step = Math.max(1, Math.ceil(n / 12));
+  const shade = (a: number) => `rgba(56, 189, 248, ${(a <= 0 ? 0 : 0.08 + 0.55 * (a / grid.maxAmount)).toFixed(3)})`;
+  return (
+    <div data-testid="deck-grid" className="chart-block deck-grid">
+      <p data-testid="chart-kicker" className="chart-kicker deck-grid-kicker">{grid.kicker}</p>
+      <div className="grid-scroll deck-grid-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th className="grid-name-col sticky-col">Line</th>
+              {grid.years.map((y, k) => (
+                <th key={k} className="table-value-cell" {...(k % step !== 0 ? { "data-thinned": "true" } : {})}>{k % step === 0 ? y : "\u00a0"}</th>
+              ))}
+              <th className="table-value-cell">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {grid.rows.map((r) => (
+              <tr key={`${r.kind}-${r.id}`} data-grid-row={`${r.kind}:${r.id}`}>
+                <td className="grid-name-col sticky-col">{r.name}</td>
+                {r.amounts.map((a, k) => (
+                  <td key={k} className="table-value-cell" style={{ background: shade(a) }} {...(k % step !== 0 ? { "data-thinned": "true" } : {})}>
+                    {k % step === 0 ? (a === 0 ? "\u2014" : r.values[k]) : "\u00a0"}
+                  </td>
+                ))}
+                <td className="table-value-cell">{r.total}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr data-grid-totals="true">
+              <td className="grid-name-col sticky-col">Total</td>
+              {grid.yearTotals.map((t, k) => (
+                <td key={k} className="table-value-cell" {...(k % step !== 0 ? { "data-thinned": "true" } : {})}>{k % step === 0 ? t : "\u00a0"}</td>
+              ))}
+              <td className="table-value-cell">{grid.grandTotal}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
     </div>
   );
 }

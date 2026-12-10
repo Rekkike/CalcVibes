@@ -12,7 +12,7 @@ describe("v0.6.4 Part B: the executive summary infographic slide", () => {
     const demo = demoProject();
     const result = computeModel(demo);
     const deck = deckSlides(demo, result, { startYear: null, entryUnit: "ones" });
-    expect(deck.slides.length).toBe(8); // v0.6.22 re-anchor: the flow slide joins the base set
+    expect(deck.slides.length).toBe(10); // v0.6.23 S9 re-anchor: the two appendix grid slides join the base set
     expect(deck.slides[0].name).toBe("title");
     expect(deck.slides[1].name).toBe("summary");
     expect(deck.slides[1].title).toBe("Executive summary");
@@ -136,11 +136,11 @@ describe("v0.6.4 Part A: the board-room simplification", () => {
     const demo = demoProject();
     const result = computeModel(demo);
     const deck = deckSlides(demo, result, { startYear: null, entryUnit: "ones" });
-    expect(deck.slides.map((s) => s.name)).toEqual(["title", "summary", "investment", "recovery", "flow", "coverage", "returns", "deal"]); // v0.6.22 re-anchor
+    expect(deck.slides.map((s) => s.name)).toEqual(["title", "summary", "investment", "recovery", "flow", "coverage", "returns", "deal", "grid-cost", "grid-collections"]); // v0.6.23 S9 re-anchor: the appendix grid slides
     expect(deck.provenance?.join(" ")).toContain("no scenarios set");
     const withAxes = deckSlides(demo, result, { startYear: null, entryUnit: "ones", scenarioTerms: [20] });
-    expect(withAxes.slides.length).toBe(9);
-    expect(withAxes.slides[8].name).toBe("scenarios");
+    expect(withAxes.slides.length).toBe(11); // v0.6.23 S9 re-anchor
+    expect(withAxes.slides[8].name).toBe("scenarios"); // the scenarios slide keeps its slot; the grids append after it
     expect(withAxes.slides[8].title).toBe("The scenarios");
   });
 

@@ -157,8 +157,8 @@ describe("Task C: COVERAGE-SLIDE / WATERFALL-BUILD / HURDLE-TRACE / TONE-SEMANTI
     const { deckSlides } = await import("../src/deck.js");
     const result = computeModel(demoProject());
     const deck = deckSlides(demoProject(), result, { startYear: null });
-    expect(deck.slides.length).toBe(8);
-    expect(deck.slides.map((s) => s.name)).toEqual(["title", "summary", "investment", "recovery", "flow", "coverage", "returns", "deal"]);
+    expect(deck.slides.length).toBe(10); // v0.6.23 S9 re-anchor
+    expect(deck.slides.map((s) => s.name)).toEqual(["title", "summary", "investment", "recovery", "flow", "coverage", "returns", "deal", "grid-cost", "grid-collections"]);
     const coverage = deck.slides[5];
     expect(coverage.title).toBe("Coverage");
     expect(coverage.chart?.kind).toBe("coverage");

@@ -88,7 +88,7 @@ describe("Task R2: PDF-TILES / PDF-SUMMARY-CHARTS / TILE-TRACE", () => {
     for (const t of tiles) {
       expect(tracedDeal).toContain(t.value);
     }
-    expect(doc.getNumberOfPages()).toBe(8); // v0.6.22 re-anchor
+    expect(doc.getNumberOfPages()).toBe(10); // v0.6.23 S9 re-anchor
   });
 
   it("PDF-SUMMARY-CHARTS: both mini charts are drawn with their labels and the peak", async () => {

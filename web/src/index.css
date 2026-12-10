@@ -554,6 +554,13 @@
 }
 
 /* v0.6.23 S3: the demoted disclosures and the deal glosses render as footer notes in the slide footer */
+/* v0.6.23 S9: the appendix grid slides — the gold kicker (the deck's gold ink) and the shaded matrix */
+[data-testid="presentation"] .deck-grid-kicker { color: #e8b84b; }
+[data-testid="presentation"] .deck-grid-scroll { overflow-x: auto; }
+[data-testid="presentation"] .deck-grid table { border-collapse: collapse; font-size: 0.72rem; }
+[data-testid="presentation"] .deck-grid .table-value-cell { text-align: right; padding: 0.1rem 0.25rem; white-space: nowrap; }
+[data-testid="presentation"] .deck-grid .grid-name-col { text-align: left; }
+
 /* v0.6.23 S6: the deal-at-a-glance event strip beneath the inflow bars */
 [data-testid="presentation"] .deal-events ul {
   list-style: none;

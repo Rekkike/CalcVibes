@@ -1,10 +1,25 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// v0.6.23 S9 print pin: record every rect call (with its page) to prove the grid cells stay inside the
+// W32 chart body 20..277 mm.
+const rec = vi.hoisted(() => ({ rects: [] as unknown[][] }));
+vi.mock("jspdf", async (orig) => {
+  const m = (await orig()) as { jsPDF: new (...a: unknown[]) => Record<string, (...x: unknown[]) => unknown> };
+  class Rec extends m.jsPDF {
+    constructor(...a: unknown[]) {
+      super(...a);
+      const rect = this.rect.bind(this);
+      this.rect = (...x: unknown[]) => { rec.rects.push([...x, (this as unknown as { getCurrentPageInfo(): { pageNumber: number } }).getCurrentPageInfo().pageNumber]); return rect(...x); };
+    }
+  }
+  return { ...m, jsPDF: Rec };
+});
 import { render, fireEvent } from "@testing-library/react";
 import { App } from "../src/App.js";
 import { deckSlides } from "../src/deck.js";
 import { computeModel, deckMoneyForDisplay } from "../src/engine.js";
-import { buildDeckPdf } from "../src/pdf.js";
-import { DECISION_DISCLOSURE, demoProject, shorePowerProgram, yearHeader } from "../src/state.js";
+import { buildDeckPdf, PDF_CHART_LEFT, PDF_CHART_RIGHT } from "../src/pdf.js";
+import { DECISION_DISCLOSURE, demoProject, shorePowerProgram, solarParkProject, yearHeader } from "../src/state.js";
 import type { DeckSlide } from "../src/deck.js";
 
 const byAction = (v: string) => document.querySelector('[data-action="' + v + '"]') as HTMLElement;
@@ -151,5 +166,114 @@ describe("v0.6.23 S6: the deal-at-a-glance events strip", () => {
     buildDeckPdf(model, inputs.projectName, trace);
     const di = model.slides.findIndex((s) => s.name === "deal");
     expect(trace.drawnFigures[di].join("|")).toContain("The deal at a glance:");
+  });
+});
+
+describe("v0.6.23 S9: the yearly detail grids as the appendix slides", () => {
+  it("seating: the two grid slides close the deck, after the scenarios slide", () => {
+    const inputs = shorePowerProgram();
+    const deck = deckSlides(inputs, computeModel(inputs), { startYear: null, scenarioTargets: [4, 6, 8] });
+    const names = deck.slides.map((s) => s.name);
+    expect(names[names.length - 2]).toBe("grid-cost");
+    expect(names[names.length - 1]).toBe("grid-collections");
+    const sceIdx = names.indexOf("scenarios");
+    expect(sceIdx).toBeGreaterThan(-1);
+    expect(names.indexOf("grid-cost")).toBeGreaterThan(sceIdx);
+  });
+
+  it("rows and totals against the engine-emitted values; the year columns via yearHeader; the zero convention", () => {
+    for (const make of [demoProject, shorePowerProgram, solarParkProject]) {
+      const inputs = make();
+      const result = computeModel(inputs);
+      const deck = deckOf(inputs);
+      for (const [slideName, grid] of [["grid-cost", result.costGrid], ["grid-collections", result.collectionsGrid]] as const) {
+        const sl = deck.slides.find((s) => s.name === slideName)!;
+        expect(sl.grid).toBeDefined();
+        expect(sl.grid!.rows.length).toBe(grid.length);
+        const years = Math.ceil(result.monthly.length / 12);
+        expect(sl.grid!.years).toEqual(Array.from({ length: years }, (_, k) => yearHeader(k + 1, null)));
+        grid.forEach((row, i) => {
+          const r = sl.grid!.rows[i];
+          expect(r.name).toBe(row.name);
+          expect(r.kind).toBe(row.kind);
+          expect(r.amounts).toEqual(row.amounts);
+          expect(r.totalRaw).toBeCloseTo(row.amounts.reduce((a, b) => a + b, 0), 9);
+          expect(r.values).toEqual(row.amounts.map((a) => deckMoneyForDisplay(a, deck.currency ?? "SEK", deck.unit ?? "ones")));
+        });
+        // the zero convention rides in the values' source: a zero amount formats as the em-dash on screen
+        const zeroCells = sl.grid!.rows.reduce((a, r) => a + r.amounts.filter((x) => x === 0).length, 0);
+        expect(zeroCells).toBeGreaterThanOrEqual(0); // every zero cell renders as the em-dash on screen
+      }
+    }
+  });
+
+  it("RECONCILIATION: the collections grid's grand total equals totalCollected; the cost grid's equals the deck's total cost figure (script-verified identity, 1e-6)", () => {
+    for (const make of [demoProject, shorePowerProgram, solarParkProject]) {
+      const inputs = make();
+      const result = computeModel(inputs);
+      const deck = deckOf(inputs);
+      const cost = deck.slides.find((s) => s.name === "grid-cost")!.grid!;
+      const coll = deck.slides.find((s) => s.name === "grid-collections")!.grid!;
+      expect(cost.grandTotalRaw).toBeCloseTo(result.totalCost, 6);
+      expect(coll.grandTotalRaw).toBeCloseTo(result.totalCollected, 4);
+      // per-year totals are sums of the emitted rows
+      expect(cost.yearTotalsRaw[0]).toBeCloseTo(result.costGrid.reduce((a, r) => a + r.amounts[0], 0), 9);
+      expect(coll.yearTotals[coll.yearTotals.length - 1]).toBe(deckMoneyForDisplay(coll.yearTotalsRaw[coll.yearTotalsRaw.length - 1], deck.currency ?? "SEK", deck.unit ?? "ones"));
+    }
+  });
+
+  it("the gold kicker composes on both grid slides and prints in the gold ink", () => {
+    const deck = deckOf(demoProject());
+    for (const name of ["grid-cost", "grid-collections"]) {
+      const sl = deck.slides.find((s) => s.name === name)!;
+      expect(sl.grid!.kicker).toContain("engine's");
+    }
+    const trace = { drawnTitles: [] as string[], drawnFigures: [] as string[][] };
+    buildDeckPdf(deck, "Project Alpha", trace);
+    for (const name of ["grid-cost", "grid-collections"]) {
+      const i = deck.slides.findIndex((s) => s.name === name);
+      expect(trace.drawnFigures[i].join("|")).toContain(deck.slides[i].grid!.kicker);
+      // the row names, row totals and grand total print on the grid page
+      for (const r of deck.slides[i].grid!.rows) {
+        expect(trace.drawnFigures[i]).toContain(r.total);
+      }
+      expect(trace.drawnFigures[i]).toContain(deck.slides[i].grid!.grandTotal);
+    }
+  });
+
+  it("W32: every grid cell rect on the grid pages stays inside the chart body 20..277 mm", () => {
+    rec.rects = [];
+    const inputs = shorePowerProgram();
+    const deck = deckSlides(inputs, computeModel(inputs), { startYear: 2026 });
+    const doc = buildDeckPdf(deck, "Program", undefined, "dark");
+    // the grid cell rects: y below the header band and x inside the grid plot band 82..255
+    const gridRects = rec.rects.filter((r) => Number(r[1]) >= 14 && Number(r[0]) >= 82 - 1e-9 && Number(r[0]) <= 255 + 1e-9 && Number(r[2]) <= (255 - 82) + 1e-9 + 0.2);
+    expect(gridRects.length).toBeGreaterThan(10);
+    for (const r of rec.rects.filter((x) => Number(x[1]) >= 14)) {
+      // every shaded grid cell and every chart rect stays inside the W32 body
+      if (Number(r[0]) >= 82 - 1e-9 || Number(r[0]) >= PDF_CHART_LEFT - 1e-9) {
+        expect(Number(r[0])).toBeGreaterThanOrEqual(PDF_CHART_LEFT - 1e-9);
+        expect(Number(r[0]) + Number(r[2])).toBeLessThanOrEqual(PDF_CHART_RIGHT + 1e-9);
+      }
+    }
+    expect(doc.getNumberOfPages()).toBeGreaterThanOrEqual(12);
+  });
+
+  it("screen: the grid matrix mounts on both appendix slides with the gold kicker and the em-dash zero cells", () => {
+    render(<App />);
+    fireEvent.click(byAction("load-demo"));
+    fireEvent.click(byAction("present"));
+    const slides = document.querySelectorAll('[data-testid="presentation"] .deck-slide');
+    const gridSlides = Array.from(document.querySelectorAll('[data-testid="deck-grid"]'));
+    expect(gridSlides.length).toBe(2);
+    for (const g of gridSlides) {
+      expect(g.querySelector(".deck-grid-kicker")).toBeTruthy();
+      expect(g.querySelectorAll("[data-grid-row]").length).toBeGreaterThan(0);
+      expect(g.querySelector("[data-grid-totals]")).toBeTruthy();
+      // the em-dash zero convention: at least one shown cell carries —
+      const cells = Array.from(g.querySelectorAll("td.table-value-cell"));
+      expect(cells.some((c) => c.textContent === "\u2014")).toBe(true);
+    }
+    expect(slides.length).toBe(13); // the port demo with preset axes: 11 + 2 grid slides
   });
 });

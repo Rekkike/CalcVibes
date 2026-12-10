@@ -65,7 +65,7 @@ describe("Task C: PRINT-DESIGN / PDF-DESIGN", () => {
     const model = deckSlides(demoProject(), result, { startYear: null });
     const trace = { drawnTitles: [] as string[], drawnFigures: [] as string[][] };
     const doc = buildDeckPdf(model, "Project Alpha", trace);
-    expect(doc.getNumberOfPages()).toBe(8); // v0.6.22 re-anchor
+    expect(doc.getNumberOfPages()).toBe(10); // v0.6.23 S9 re-anchor
     expect(model.slides[2].waterfall?.rows.filter((r) => r.kind === "capital").length).toBe(3); // v0.6.18 Task J.1: the dead rows-chart field retired
     expect(model.slides[3].chart?.data.length).toBe(10);
   });

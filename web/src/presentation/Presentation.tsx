@@ -5,7 +5,7 @@ import { deckSlides } from "../deck.js";
 import type { ScenarioTargetChart } from "../deck.js";
 import { deckMoneyForDisplay, feeForDisplay, percentTwoForDisplay } from "../engine.js";
 import { yearHeader } from "../state.js";
-import { CompositionDonut, RecoveryBars, StageReturnsChart, CostWaterfall, LedgerWaterfall, HurdlePlot, ScenarioComparisonBars, GanttChart, FlowCoverage } from "../charts.js";
+import { CompositionDonut, RecoveryBars, StageReturnsChart, CostWaterfall, LedgerWaterfall, HurdlePlot, ScenarioComparisonBars, GanttChart, FlowCoverage, GridMatrix } from "../charts.js";
 import type { EntryUnit, CurrencyCode } from "../engine.js";
 
 
@@ -327,6 +327,11 @@ export function Presentation(props: { inputs: ModelInputs; result: ModelResult |
             {sl.name === "scenarios" && sl.targetChart !== undefined && (
               <div data-testid="deck-chart-slot" data-slide-chart="scenarios-target">
                 <ScenarioTargetBars chart={sl.targetChart} currency={currency} entryUnit={entryUnit} />
+              </div>
+            )}
+            {sl.grid !== undefined && (
+              <div data-testid="deck-chart-slot" data-slide-chart={sl.name}>
+                <GridMatrix grid={sl.grid} />
               </div>
             )}
             {sl.body.map((f, j) => (

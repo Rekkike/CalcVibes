@@ -52,7 +52,7 @@ describe("v0.6.5 Task B: the scenarios target infographic (W11)", () => {
     const demo = demoProject();
     const result = computeModel(demo);
     const deck = deckSlides(demo, result, { startYear: null, entryUnit: "ones", scenarioTargets: [5, 8, 10, 12, 15, 25] });
-    expect(deck.slides.length).toBe(9); // v0.6.22 re-anchor
+    expect(deck.slides.length).toBe(11); // v0.6.23 S9 re-anchor: the two appendix grid slides
     const sce = deck.slides[8];
     expect(sce.targetChart).toBeDefined();
     const chart = sce.targetChart!;
@@ -239,15 +239,15 @@ describe("v0.6.5 Task F: the static navigation chrome (W14)", () => {
     expect(prev.className).toContain("stage-nav-button-disabled");
     expect(prev.textContent).toBe("‹");
     expect(next.textContent).toBe("›");
-    expect(nav.querySelector(".stage-nav-counter")?.textContent).toBe("1 / 11"); // v0.6.22 re-anchor: the flow slide
-    expect(nav.querySelectorAll("[data-dot]").length).toBe(11); // v0.6.18 re-anchor: the operations slide; v0.6.22: the flow slide
+    expect(nav.querySelector(".stage-nav-counter")?.textContent).toBe("1 / 13"); // v0.6.23 S9 re-anchor
+    expect(nav.querySelectorAll("[data-dot]").length).toBe(13); // v0.6.23 S9 re-anchor: the two grid slides make thirteen
     expect(next.getAttribute("aria-disabled")).toBe("false");
-    for (let i = 0; i < 10; i++) fireEvent.keyDown(window, { key: "ArrowRight" });
-    expect(nav.querySelector(".stage-nav-counter")?.textContent).toBe("11 / 11");
+    for (let i = 0; i < 12; i++) fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(nav.querySelector(".stage-nav-counter")?.textContent).toBe("13 / 13"); // v0.6.23 S9 re-anchor: twelve presses reach the thirteenth slide
     expect(next.getAttribute("aria-disabled")).toBe("true");
     expect(next.className).toContain("stage-nav-button-disabled");
     expect(prev.getAttribute("aria-disabled")).toBe("false");
-    expect(document.querySelectorAll('[data-dot="10"].stage-dot-active').length).toBe(1);
+    expect(document.querySelectorAll('[data-dot="12"].stage-dot-active').length).toBe(1); // v0.6.23 S9 re-anchor: the last dot
   });
 
   it("F-SWIPE-SOURCE: the swipe handlers attach with a threshold and the dominant-axis test; the chrome reserves the safe area", () => {
@@ -333,7 +333,7 @@ describe("v0.6.5 Task H: the PDF quality sweep (W10/W16)", () => {
     const result = computeModel(demo);
     const model = deckSlides(demo, result, { startYear: null, entryUnit: "ones" });
     const doc = buildDeckPdf(model, "Project Alpha", undefined, "light");
-    expect(doc.getNumberOfPages()).toBe(8); // v0.6.22 re-anchor
+    expect(doc.getNumberOfPages()).toBe(10); // v0.6.23 S9 re-anchor
   });
 
   it("H-PRINT-SURFACES: the summary donuts and the scenario target charts join the drawn trace with their formatted figures", () => {

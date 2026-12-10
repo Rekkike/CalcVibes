@@ -705,6 +705,97 @@ function drawPrintFlow(doc: jsPDF, T: PdfThemePalette, flow: DeckFlow, y: number
   return yy - startY + 2;
 }
 
+
+// v0.6.23 S9: the yearly detail matrix on the print route — the same composed grid slot, drawn inside
+// the W32 body (20..277 mm): the name column 20..82, the year columns 82..255, the totals column
+// 255..277. Every cell is shaded by its amount's fraction of the grid's max (the capital ink mixed
+// toward the page); the values print where they fit and thin at the established ceil(n/12) cadence;
+// the zero convention is the em-dash; the line totals and the per-year totals close the matrix. The
+// kicker prints in the gold ink. Long grids break across pages with the header redrawn; nothing clips.
+const mixToward = (a: [number, number, number], b: [number, number, number], t: number): [number, number, number] =>
+  [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as [number, number, number];
+function drawPrintGrid(doc: jsPDF, T: PdfThemePalette, g: import("./deck.js").DeckGrid, y0: number, nextPage: () => number, trace?: DeckPdfTrace): number {
+  const n = Math.max(1, g.years.length);
+  const step = Math.max(1, Math.ceil(n / 12));
+  const nameRight = 82;
+  const plotLeft = 82;
+  const plotRight = 255;
+  const totRight = PDF_CHART_RIGHT; // 277
+  const colW = (plotRight - plotLeft) / n;
+  const rowH = 4.8;
+  const push = (t: string) => { if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(t); };
+  let y = y0;
+  doc.setFontSize(8);
+  doc.setTextColor(T.gold[0], T.gold[1], T.gold[2]);
+  doc.text(g.kicker, PDF_CHART_LEFT, y);
+  push(g.kicker);
+  y += 5;
+  const header = () => {
+    doc.setFontSize(6);
+    doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
+    doc.text("Line", PDF_CHART_LEFT, y);
+    for (let k = 0; k < n; k++) {
+      if (k % step !== 0) continue;
+      doc.text(g.years[k], plotLeft + (k + 0.5) * colW, y, { align: "center", maxWidth: colW + 2 });
+      push(g.years[k]);
+    }
+    doc.text("Total", totRight, y, { align: "right" });
+    doc.setDrawColor(T.hairline[0], T.hairline[1], T.hairline[2]);
+    doc.line(PDF_CHART_LEFT, y + 1.2, totRight, y + 1.2);
+    doc.setDrawColor(0, 0, 0);
+    y += 3.6;
+  };
+  header();
+  for (const r of g.rows) {
+    if (y + rowH > 185) { y = nextPage(); header(); }
+    // the shaded cells
+    for (let k = 0; k < Math.min(n, r.amounts.length); k++) {
+      const a = r.amounts[k];
+      if (a <= 0) continue;
+      const frac = a / g.maxAmount;
+      const c = mixToward(T.capital, T.page, 1 - frac);
+      doc.setFillColor(c[0], c[1], c[2]);
+      doc.rect(plotLeft + k * colW + 0.1, y + 0.3, Math.max(0.3, colW - 0.2), rowH - 1, "F");
+    }
+    // the row name and total
+    doc.setFontSize(7);
+    doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
+    doc.text(doc.splitTextToSize(r.name, nameRight - PDF_CHART_LEFT - 2) as string[], PDF_CHART_LEFT, y + 3.2);
+    doc.text(r.total, totRight, y + 3.2, { align: "right" });
+    push(r.name);
+    push(r.total);
+    // the values at the shown cadence (em-dash zero convention)
+    doc.setFontSize(6);
+    for (let k = 0; k < Math.min(n, r.amounts.length); k++) {
+      if (k % step !== 0) continue;
+      const a = r.amounts[k];
+      const txt = a === 0 ? "\u2014" : r.values[k];
+      doc.text(txt, plotLeft + (k + 0.5) * colW, y + 3.2, { align: "center", maxWidth: colW + 2 });
+      push(txt);
+    }
+    y += rowH;
+  }
+  // the totals row
+  if (y + rowH > 185) { y = nextPage(); header(); }
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7);
+  doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
+  doc.text("Total", PDF_CHART_LEFT, y + 3.2);
+  doc.text(g.grandTotal, totRight, y + 3.2, { align: "right" });
+  push("Total");
+  push(g.grandTotal);
+  doc.setFontSize(6);
+  for (let k = 0; k < n; k++) {
+    if (k % step !== 0) continue;
+    doc.text(g.yearTotals[k], plotLeft + (k + 0.5) * colW, y + 3.2, { align: "center", maxWidth: colW + 2 });
+    push(g.yearTotals[k]);
+  }
+  doc.setFont("helvetica", "normal");
+  y += rowH + 2;
+  doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
+  return y - y0;
+}
+
 export function buildDeckPdf(model: DeckModel, projectName: string): jsPDF;
 export function buildDeckPdf(model: DeckModel, projectName: string, trace?: DeckPdfTrace, theme?: DeckPdfTheme): jsPDF;
 // v0.6.21 W33/W34: the theme parameter defaults to "dark" — the dark stage is the PDF export's
@@ -1181,6 +1272,12 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
       const flowH = flowPrintHeight(doc, slide.flow);
       if (allowBreak && y + flowH > CONTENT_BOTTOM) { addPage(); y = CONTENT_TOP; }
       y += drawPrintFlow(doc, T, slide.flow, y, trace);
+      doc.setFontSize(10);
+    }
+    // v0.6.23 S9: the appendix grid slides print the same composed matrix inside the W32 body.
+    if (slide.grid !== undefined) {
+      if (allowBreak && y + 20 > CONTENT_BOTTOM) { addPage(); y = CONTENT_TOP; }
+      y += drawPrintGrid(doc, T, slide.grid, y, () => { addPage(); return CONTENT_TOP; }, trace);
       doc.setFontSize(10);
     }
     // v0.6.10 Task G.5: the funding breakdown renders through the deck's PDF pipeline — after

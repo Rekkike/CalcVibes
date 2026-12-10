@@ -264,6 +264,8 @@ export interface DeckSlide {
   gantt?: DeckGantt;
   waterfall?: DeckWaterfall;
   flow?: DeckFlow;
+  // v0.6.23 S9: the yearly detail matrix (the appendix slides), composed from the engine-emitted grid.
+  grid?: DeckGrid;
   // v0.6.23 S6: the deal slide's discrete events, composed once from the engine-emitted values (never
   // recomputed): first inflow, contract starts and ends with their jump sizes, the balloon and residual,
   // the grants, the largest one-off CAPEX spike. year is the 1-based program year for the marker seating.
@@ -275,6 +277,30 @@ export interface DeckDealEvent {
   label: string;
   value: string;
   year: number;
+}
+
+// v0.6.23 S9: a yearly detail grid slide (the appendix). The data is the engine-emitted grid
+// (result.costGrid / result.collectionsGrid), consumed and never recomputed; the row and column
+// totals are sums of the emitted amounts (the flow-pass precedent). The raw amounts ride for the
+// cell shading; the values are the deck formatter's figures. The zero convention is the em-dash.
+export interface DeckGridRow {
+  id: string;
+  name: string;
+  kind: string;
+  amounts: number[];
+  values: string[];
+  totalRaw: number;
+  total: string;
+}
+export interface DeckGrid {
+  kicker: string;
+  years: string[];
+  rows: DeckGridRow[];
+  yearTotalsRaw: number[];
+  yearTotals: string[];
+  grandTotalRaw: number;
+  grandTotal: string;
+  maxAmount: number;
 }
 
 // v0.6.21 Task C: the glosses of record live in the display-helper module (engine.ts) and are
@@ -832,6 +858,13 @@ export function deckSlides(
     });
   }
 
+  // v0.6.23 S9: the yearly detail grids join the deck as the appendix, after the scenarios slide. The
+  // cost and collections grids are the engine-emitted result.costGrid and result.collectionsGrid,
+  // consumed and never recomputed; the book and depreciation schedule is excluded by the user's scoping.
+  const gridYears = Math.ceil(result.monthly.length / 12);
+  slides.push(gridSlide("grid-cost", "Appendix — the cost grid", "The cost lines per program year, from the engine's cost grid", result.costGrid, gridYears, startYear, money));
+  slides.push(gridSlide("grid-collections", "Appendix — the collections grid", "The collections streams per program year, from the engine's collections grid", result.collectionsGrid, gridYears, startYear, money));
+
   // v0.6.18 Task A: the numbering adapts to the slide count (the conditional timeline, operations and
   // scenarios slides): two digits, no fixed array.
   let kickerIdx = 0;
@@ -954,6 +987,34 @@ function operationsSlide(result: ModelResult, money: (v: number) => string, star
     chart: { kind: "bars", data: burn, values: burn.map((b) => money(b.value)), kicker: "The operating cost per year" },
   };
 }
+// v0.6.23 S9: one grid slide composed from an engine-emitted grid. The totals are sums of the emitted
+// amounts; nothing is recomputed beyond summing the grid the engine already emitted.
+function gridSlide(name: string, title: string, kicker: string, rows: { id: string; name: string; kind: string; amounts: number[] }[], years: number, startYear: number | null, money: (v: number) => string): DeckSlide {
+  const gridRows: DeckGridRow[] = rows.map((r) => {
+    const totalRaw = r.amounts.reduce((a, b) => a + b, 0);
+    return { id: r.id, name: r.name, kind: r.kind, amounts: r.amounts, values: r.amounts.map((a) => money(a)), totalRaw, total: money(totalRaw) };
+  });
+  const yearTotalsRaw = Array.from({ length: years }, (_, k) => rows.reduce((a, r) => a + (r.amounts[k] ?? 0), 0));
+  const grandTotalRaw = yearTotalsRaw.reduce((a, b) => a + b, 0);
+  const maxAmount = Math.max(1e-12, ...rows.flatMap((r) => r.amounts));
+  return {
+    name,
+    title,
+    body: [],
+    disclosures: [],
+    grid: {
+      kicker,
+      years: Array.from({ length: years }, (_, k) => yearHeader(k + 1, startYear)),
+      rows: gridRows,
+      yearTotalsRaw,
+      yearTotals: yearTotalsRaw.map((v) => money(v)),
+      grandTotalRaw,
+      grandTotal: money(grandTotalRaw),
+      maxAmount,
+    },
+  };
+}
+
 const startYearOf = (opts: { startYear: number | null }): number | null => opts.startYear;
 
 const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
