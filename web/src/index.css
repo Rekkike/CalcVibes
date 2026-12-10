@@ -554,6 +554,25 @@
 }
 
 /* v0.6.23 S3: the demoted disclosures and the deal glosses render as footer notes in the slide footer */
+/* v0.6.23 S6: the deal-at-a-glance event strip beneath the inflow bars */
+[data-testid="presentation"] .deal-events ul {
+  list-style: none;
+  margin: 0.2rem 0;
+  padding: 0;
+  color: #e2e8f0;
+  font-size: 0.78rem;
+}
+[data-testid="presentation"] .deal-events li { margin: 0.1rem 0; }
+[data-testid="presentation"] .deal-event-dot {
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: #e8b84b;
+  margin-right: 0.3rem;
+}
+[data-testid="presentation"] .deal-events-kicker { color: #e8b84b; }
+
 [data-testid="presentation"] .deck-footer-note {
   color: #94a3b8;
   font-size: 0.72rem;
@@ -1107,6 +1126,12 @@
   color: #e2e8f0;
   font-size: 11px;
   white-space: nowrap;
+}
+
+/* v0.6.23 S4: the per-bar value labels ride beneath the year labels, muted and smaller */
+[data-testid="presentation"] .bar-value-label {
+  color: #94a3b8;
+  font-size: 0.66rem;
 }
 
 @media print {

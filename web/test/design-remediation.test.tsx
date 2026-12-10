@@ -87,7 +87,7 @@ describe("v0.6R — the prototype-pinned infographic layer", () => {
     expect(stage.querySelector('[data-testid="stage-gold-line"]')?.getAttribute("stroke")).toBe("#e8b84b");
     expect(slide.querySelector('[data-testid="crossing-caption"]')).toBeTruthy();
     const caption = slide.querySelector('[data-testid="crossing-caption"]')?.textContent ?? "";
-    expect(caption).not.toMatch(/\d/);
+    expect(caption).toMatch(/break-even .+\d|break-even \d/); // v0.6.23 S5: the caption now names the break-even year
     const css = fs.readFileSync("src/index.css", "utf8");
     expect(css).toMatch(/\[data-testid="presentation"\] \.stage-returns-svg\s*\{[^}]*height:\s*150px/);
     expect(css).toMatch(/\[data-testid="presentation"\] \.deck-slide\b[^{]*\{[^}]*min-height/);

@@ -963,6 +963,26 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
             doc.text(d.label, geo.x(di) + geo.barW / 2, y + 34, { align: "center", maxWidth: geo.barW + 2 });
             if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(d.label);
           });
+          // v0.6.23 S6: the deal-at-a-glance events seat as gold markers on the bars' axis plus an
+          // event strip beneath, inside the W32 body; the strip text wraps and never clips.
+          if (slide.events !== undefined && slide.events.length > 0) {
+            doc.setDrawColor(T.gold[0], T.gold[1], T.gold[2]);
+            doc.setLineWidth(0.5);
+            for (const e of slide.events) {
+              const ei = Math.min(sc.data.length - 1, Math.max(0, e.year - 1));
+              const ex = Math.min(PDF_CHART_RIGHT, Math.max(PDF_CHART_LEFT, geo.x(ei) + geo.barW / 2));
+              doc.line(ex, y + 30, ex, y + 33.5);
+            }
+            doc.setLineWidth(0.2);
+            doc.setDrawColor(0, 0, 0);
+            doc.setFontSize(7);
+            doc.setTextColor(T.gold[0], T.gold[1], T.gold[2]);
+            const strip = `The deal at a glance: ${slide.events.map((e) => `${e.label}: ${e.value}`).join(" · ")}`;
+            const stripLines = doc.splitTextToSize(strip, PDF_CHART_WIDTH) as string[];
+            doc.text(stripLines, PDF_CHART_LEFT, y + 38);
+            if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(strip);
+            y += stripLines.length * 3.4 + 4;
+          }
           doc.setFontSize(8);
           doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
           const peakText = deckMoneyForDisplay(chartMax, model.currency ?? "SEK", model.unit ?? "ones");
@@ -1021,6 +1041,15 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
       });
       doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
       doc.text("The cumulative line crosses the axis where the outlay is covered.", 120, y + 42, { align: "center", maxWidth: 180 });
+      // v0.6.23 S5: the crossing year composed in the deck model prints at the crossing, in the gold ink.
+      if (slide.chart.crossingLabel != null && slide.chart.crossingX != null) {
+        const cx = Math.min(PDF_CHART_RIGHT - 30, Math.max(PDF_CHART_LEFT + 30, PDF_CHART_LEFT + (slide.chart.crossingX / 100) * PDF_CHART_WIDTH));
+        doc.setFontSize(7);
+        doc.setTextColor(T.gold[0], T.gold[1], T.gold[2]);
+        doc.text(slide.chart.crossingLabel, cx, zeroY - 25, { align: "center", maxWidth: 60 });
+        if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(slide.chart.crossingLabel);
+        doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
+      }
       doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
       y += 50;
     } else if (slide.chart && slide.chart.kind === "rows" && slide.chart.data.length > 0 && slide.waterfall === undefined) {
@@ -1101,6 +1130,18 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
         doc.text(d.label, geo.x(di) + geo.barW / 2, y + 48, { align: "center" });
         if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(d.label);
       });
+      // v0.6.23 S4: the per-bar values (composed in the deck model) print beneath the year labels,
+      // thinned at the same cadence, inside the W32 body.
+      if (slide.chart.values !== undefined) {
+        const vals = slide.chart.values;
+        doc.setFontSize(7);
+        doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
+        bars.forEach((d, di) => {
+          if (di % labelStep !== 0 || vals[di] === undefined) return;
+          doc.text(vals[di], geo.x(di) + geo.barW / 2, y + 53, { align: "center", maxWidth: geo.barW + 6 });
+          if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(vals[di]);
+        });
+      }
       if (chartMax > 1 || bars.some((d) => d.value > 0)) {
         const peakText = deckMoneyForDisplay(chartMax, model.currency ?? "SEK", model.unit ?? "ones");
         doc.setFontSize(7);
@@ -1109,7 +1150,7 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
         if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(peakText);
       }
       doc.setFontSize(10);
-      y += 54;
+      y += slide.chart.values !== undefined ? 59 : 54;
     }
     // v0.6.15 Task D: the investment waterfall — the ledger rows, then the stepped columns.
     if (slide.waterfall !== undefined) {

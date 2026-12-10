@@ -218,8 +218,11 @@ export function RecoveryBars(props: {
   kicker?: string;
   periodNote?: string;
   basis?: "annual" | "monthly";
+  // v0.6.23 S4: the per-bar value labels, composed by the deck model (one formatted figure per bar);
+  // thinned at the same cadence as the year labels, never on the coverage chart.
+  values?: string[];
 }) {
-  const { series, peakFor, kicker, periodNote, basis = "annual" } = props;
+  const { series, peakFor, kicker, periodNote, basis = "annual", values } = props;
   const max = Math.max(1, ...series.map((d) => d.value));
   const peakIdx = series.findIndex((d) => d.value === Math.max(...series.map((x) => x.value)));
   const labelStep = Math.max(1, Math.ceil(series.length / 12));
@@ -239,6 +242,9 @@ export function RecoveryBars(props: {
                 <rect x={0} y={0} width={10} height={Math.max(1, Math.round((d.value / max) * 100))} fill={CHART_COLORS.inflowBar} rx={2} />
               </svg>
               <span data-testid="bar-year-label" {...(k % labelStep !== 0 ? { "data-thinned": "true" } : {})} className="bar-year-label">{k % labelStep === 0 ? d.label : "\u00a0"}</span>
+              {values !== undefined && (
+                <span data-testid="bar-value-label" {...(k % labelStep !== 0 ? { "data-thinned": "true" } : {})} className="bar-value-label">{k % labelStep === 0 ? values[k] : "\u00a0"}</span>
+              )}
             </div>
           ))}
         </div>

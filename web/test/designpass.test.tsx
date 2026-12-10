@@ -183,7 +183,7 @@ describe("Task C: COVERAGE-SLIDE / WATERFALL-BUILD / HURDLE-TRACE / TONE-SEMANTI
     expect(stage.querySelectorAll('[data-stage-bar="inflow"]').length).toBeGreaterThan(0);
     expect(stage.querySelector('[data-testid="stage-returns-crossing"]')?.textContent).toContain("break-even");
     const caption = document.querySelector('[data-slide-name="coverage"] [data-testid="crossing-caption"]');
-    expect(caption?.textContent).not.toMatch(/\d/);
+    expect(caption?.textContent).toMatch(/break-even .+\d|break-even \d/); // v0.6.23 S5: the caption now names the break-even year
   });
 
   it("WATERFALL-BUILD: the stepped columns at group level plus the operating kind, closing at a ground-standing total column; the labels flow through the deck money variant (v0.6.15 re-anchor)", async () => {
