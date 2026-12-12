@@ -1203,16 +1203,30 @@
 
 [data-testid="presentation"] .summary-charts {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column; /* v0.6.24.1 Task E (W40): the deal slide reads as rows, not side-by-side columns */
   gap: var(--space-3);
   margin: var(--space-3) 0;
   width: 100%;
   box-sizing: border-box;
 }
 
-[data-testid="presentation"] .summary-charts > div {
+[data-testid="presentation"] .deal-glance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+[data-testid="presentation"] .deal-glance > div {
   flex: 1 1 260px;
   min-width: 0;
+  box-sizing: border-box;
+}
+
+[data-testid="presentation"] .deal-cashflow-row {
+  width: 100%; /* the yearly cashflow is the widest figure on the slide */
+  flex: none;
   box-sizing: border-box;
 }
 

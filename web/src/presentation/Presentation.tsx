@@ -220,23 +220,28 @@ export function Presentation(props: { inputs: ModelInputs; result: ModelResult |
               </div>
             )}
             {sl.summaryCharts !== undefined && result !== null && (
+              // v0.6.24.1 Task E (W40, the user's ruled direction): the deal slide reads as rows —
+              // (1) the metric tiles full width (above), (2) the deal-at-a-glance row (the target
+              // line and ball chart with the events strip), (3) the yearly cashflow at FULL slide
+              // width. The side-by-side two-column seating of the charts retires.
               <div data-testid="summary-charts" className="summary-charts">
-                <div data-summary-chart="hurdle"><HurdlePlot target={inputs.targetIrr} achieved={(result.achievedIrr ?? 0) * 100} achievedMissing={result.achievedIrr === null} goalMet={displayedMeetsTarget(result, inputs.targetIrr)} solved={result.paymentAmount !== null} /></div>
-                {(() => { const bars = sl.summaryCharts.find((c) => c.kind === "bars"); return bars === undefined ? null : bars.signed === true
-                  // v0.6.24 Task G (W35): the deal slide's signed cashflow row renders the per-year net, negative years below the axis
-                  ? <div data-summary-chart="bars"><CashflowBars series={bars.data} values={bars.values} forced={bars.forcedLabels} inflows={bars.inflows} costs={bars.costs} inflowValues={bars.inflowValues} costValues={bars.costValues} kicker={bars.kicker ?? recoveryKicker} periodNote={bars.periodNote} /></div>
-                  : <div data-summary-chart="bars"><RecoveryBars series={bars.data} peakFor={peakFor} kicker={recoveryKicker} periodNote={bars.periodNote} basis={bars.basis ?? "annual"} /></div>; })()}
-              {/* v0.6.23: the period note renders once, muted, under the chart — never prefixed by the kicker */}
-              {sl.events !== undefined && sl.events.length > 0 && (
-                <div data-testid="deal-events" className="deal-events">
-                  <p data-testid="chart-kicker" className="chart-kicker deal-events-kicker">The deal at a glance</p>
-                  <ul>
-                    {sl.events.map((e, j) => (
-                      <li key={j} data-deal-event={e.kind}><span className="deal-event-dot" /> {e.label}: {e.value}</li>
-                    ))}
-                  </ul>
+                <div data-testid="deal-glance" className="deal-glance">
+                  <div data-summary-chart="hurdle"><HurdlePlot target={inputs.targetIrr} achieved={(result.achievedIrr ?? 0) * 100} achievedMissing={result.achievedIrr === null} goalMet={displayedMeetsTarget(result, inputs.targetIrr)} solved={result.paymentAmount !== null} /></div>
+                  {sl.events !== undefined && sl.events.length > 0 && (
+                    <div data-testid="deal-events" className="deal-events">
+                      <p data-testid="chart-kicker" className="chart-kicker deal-events-kicker">The deal at a glance</p>
+                      <ul>
+                        {sl.events.map((e, j) => (
+                          <li key={j} data-deal-event={e.kind}><span className="deal-event-dot" /> {e.label}: {e.value}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
-              )}
+                {(() => { const bars = sl.summaryCharts.find((c) => c.kind === "bars"); return bars === undefined ? null : bars.signed === true
+                  // v0.6.24 Task G + v0.6.24.1 Task D: the deal slide's signed component cashflow row, full slide width
+                  ? <div data-summary-chart="bars" className="deal-cashflow-row"><CashflowBars series={bars.data} values={bars.values} forced={bars.forcedLabels} inflows={bars.inflows} costs={bars.costs} inflowValues={bars.inflowValues} costValues={bars.costValues} kicker={bars.kicker ?? recoveryKicker} periodNote={bars.periodNote} /></div>
+                  : <div data-summary-chart="bars" className="deal-cashflow-row"><RecoveryBars series={bars.data} peakFor={peakFor} kicker={recoveryKicker} periodNote={bars.periodNote} basis={bars.basis ?? "annual"} /></div>; })()}
               </div>
             )}
             {sl.name === "investment" && result !== null && (

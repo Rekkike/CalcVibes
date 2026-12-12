@@ -150,3 +150,23 @@ describe("v0.6.24.1 Tasks C+D: the zero line, the minimum tick, and the componen
     expect(printed).toContain(bars.costValues![k0]);
   });
 });
+
+describe("v0.6.24.1 Task E (W40): the deal slide reads as rows", () => {
+  it("screen: tiles full width, the deal-at-a-glance row (hurdle + events), the cashflow at full slide width — no side-by-side seating", () => {
+    render(<App />);
+    fireEvent.click(byAction("load-demo"));
+    fireEvent.click(byAction("present"));
+    const dealEl = document.querySelector('[data-slide-name="deal"]') as HTMLElement;
+    const charts = dealEl.querySelector('[data-testid="summary-charts"]') as HTMLElement;
+    const glance = charts.querySelector('[data-testid="deal-glance"]') as HTMLElement;
+    expect(glance).toBeTruthy();
+    expect(glance.querySelector('[data-summary-chart="hurdle"]')).toBeTruthy();
+    expect(glance.querySelector('[data-testid="deal-events"]')).toBeTruthy(); // the events strip seats with the glance row
+    const cashflowRow = charts.querySelector('[data-summary-chart="bars"]') as HTMLElement;
+    expect(cashflowRow.className).toContain("deal-cashflow-row");
+    expect(cashflowRow.querySelector('[data-testid="cashflow-bars"]')).toBeTruthy();
+    // rows, not columns: the cashflow row is a direct child following the glance row
+    const kids = Array.from(charts.children).map((c) => (c as HTMLElement).getAttribute("data-testid") ?? (c as HTMLElement).getAttribute("data-summary-chart"));
+    expect(kids).toEqual(["deal-glance", "bars"]);
+  });
+});
