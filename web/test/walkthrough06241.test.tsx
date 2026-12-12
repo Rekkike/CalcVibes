@@ -84,3 +84,69 @@ describe("v0.6.24.1 Task B: the headline surfaces and the green rule", () => {
     expect(deal.tiles!.find((t) => t.label === "Achieved IRR")!.tone).toBe("bad");
   });
 });
+
+describe("v0.6.24.1 Tasks C+D: the zero line, the minimum tick, and the component composition", () => {
+  it("Task D: the deck slot carries the component series equal to result.yearly; a both-nonzero year draws green-above plus red-below and never the net; the labels seat the components", async () => {
+    const inputs = oopsieClass();
+    const result = computeModel(inputs);
+    const deck = deckSlides(inputs, result, { startYear: null });
+    const bars = deck.slides.find((s) => s.name === "deal")!.summaryCharts!.find((c) => c.kind === "bars")!;
+    // the reconciliation: the components are the engine-emitted yearly inflow and cost, consumed never recomputed
+    expect(bars.inflows).toEqual(result.yearly.map((y) => y.inflow));
+    expect(bars.costs).toEqual(result.yearly.map((y) => y.cost));
+    expect(bars.kicker).toBe("The yearly cash flow by component");
+    // the construction years (grant in, capex out) are composition years in the forced set
+    const compYears = bars.inflows!.map((iv, k) => iv > 0 && bars.costs![k] > 0);
+    expect(compYears.some(Boolean)).toBe(true);
+    compYears.forEach((b, k) => { if (b) expect(bars.forcedLabels).toContain(k); });
+    // render the deal slot's renderer directly from the one deck model
+    const { CashflowBars } = await import("../src/charts.js");
+    const { container } = render(<CashflowBars series={bars.data} values={bars.values} forced={bars.forcedLabels} inflows={bars.inflows} costs={bars.costs} inflowValues={bars.inflowValues} costValues={bars.costValues} />);
+    const cols = Array.from(container.querySelectorAll("[data-cashflow-column]")) as HTMLElement[];
+    compYears.forEach((b, k) => {
+      if (!b) return;
+      expect(cols[k].getAttribute("data-signed")).toBe("both");
+      const inflowBar = cols[k].querySelector('[data-cashflow-bar="inflow"]') as SVGRectElement;
+      const costBar = cols[k].querySelector('[data-cashflow-bar="cost"]') as SVGRectElement;
+      expect(inflowBar).toBeTruthy();
+      expect(costBar).toBeTruthy();
+      expect(parseFloat(inflowBar.getAttribute("height")!)).toBeGreaterThan(0);
+      expect(parseFloat(costBar.getAttribute("height")!)).toBeGreaterThan(0);
+      // the net bar never draws in a both year: exactly the two component rects
+      expect(cols[k].querySelectorAll("rect").length).toBe(2);
+    });
+    // the component labels seat: inflow above, cost below
+    const k0 = compYears.findIndex(Boolean);
+    expect(cols[k0].querySelector('[data-testid="cashflow-value-above"]')?.textContent).toBe(bars.inflowValues![k0]);
+    expect(cols[k0].querySelector('[data-testid="cashflow-value-below"]')?.textContent).toBe(bars.costValues![k0]);
+  });
+
+  it("Task C: one full-width continuous zero line spans the chart; a near-zero year renders the minimum tick, never a full bar; print carries the component values in the trace", async () => {
+    const { CashflowBars } = await import("../src/charts.js");
+    const inputs = oopsieClass();
+    const result = computeModel(inputs);
+    const deck = deckSlides(inputs, result, { startYear: null });
+    const bars = deck.slides.find((s) => s.name === "deal")!.summaryCharts!.find((c) => c.kind === "bars")!;
+    // screen: exactly one zero-line element spanning the grid; no per-column axis lines remain
+    const { container } = render(<CashflowBars series={bars.data} values={bars.values} forced={bars.forcedLabels} inflows={bars.inflows} costs={bars.costs} inflowValues={bars.inflowValues} costValues={bars.costValues} />);
+    const zeroLines = container.querySelectorAll('[data-testid="cashflow-zero-line"]');
+    expect(zeroLines.length).toBe(1);
+    expect((zeroLines[0] as HTMLElement).style.top).toMatch(/px$/);
+    expect(container.querySelectorAll("svg.cashflow-bar-svg line").length).toBe(0); // the per-column segments retired
+    // the minimum tick: a near-zero year (tiny net) renders a floor-height bar, not a full one
+    const nearZero = [{ label: "Year 1", value: 1 }, { label: "Year 2", value: 1000000 }] as { label: string; value: number }[];
+    const r2 = render(<CashflowBars series={nearZero} values={["1", "1 000 000"]} inflows={[1, 1000000]} costs={[0, 0]} />);
+    const rect = r2.container.querySelector('[data-cashflow-bar="inflow"]') as SVGRectElement;
+    const h = parseFloat(rect.getAttribute("height")!);
+    expect(h).toBe(2); // the honest floor
+    expect(h).toBeLessThan(100); // never a full bar
+    // print: the component values land in the deal page's trace
+    const trace = { drawnTitles: [] as string[], drawnFigures: [] as string[][] };
+    buildDeckPdf(deck, inputs.projectName, trace);
+    const di = deck.slides.findIndex((s) => s.name === "deal");
+    const printed = trace.drawnFigures[di].join("|");
+    const k0 = bars.inflows!.findIndex((iv, k) => iv > 0 && bars.costs![k] > 0);
+    expect(printed).toContain(bars.inflowValues![k0]);
+    expect(printed).toContain(bars.costValues![k0]);
+  });
+});

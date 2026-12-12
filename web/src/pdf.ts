@@ -1057,29 +1057,33 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
         } else if (sc.kind === "bars" && sc.data.length > 0) {
           const geo = chartSlots(sc.data.length);
           if (sc.signed === true) {
-            // v0.6.24 Task G (W35, the user's ruled direction): the deal slide's signed cashflow row —
-            // the full span from the project start, negative years below the axis, positive value
-            // labels above their bars, negative ones below the year labels; all inside the W32 body.
-            const maxAbove = Math.max(0, ...sc.data.map((d) => d.value));
-            const maxBelow = Math.max(0, ...sc.data.map((d) => -d.value));
+            // v0.6.24 Task G + v0.6.24.1 Tasks C/D (W39): the deal slide's signed cashflow row — the full
+            // span from the project start, ONE full-width zero line across the chart, and per-year
+            // COMPONENTS: a year with both inflow and cost draws the green bar above the axis and the
+            // red bar below it (never the net); a single-direction year keeps its single signed bar.
+            // A near-zero bar renders an honest minimum tick (0.8 mm, never a full bar). Inside W32.
+            const comp = sc.inflows !== undefined && sc.costs !== undefined && sc.inflows.length === sc.data.length && sc.costs.length === sc.data.length;
+            const maxAbove = Math.max(0, ...(comp ? sc.inflows! : sc.data.map((d) => d.value)));
+            const maxBelow = Math.max(0, ...(comp ? sc.costs! : sc.data.map((d) => -d.value)));
             const span = Math.max(1e-12, maxAbove + maxBelow);
             const zeroYmm = y + 30 * (maxBelow / span);
-            const barH = (d: { value: number }, di: number) => {
-              const pos = d.value >= 0;
-              return pos
-                ? (maxAbove > 0 ? (d.value / maxAbove) * (zeroYmm - y) : 0)
-                : (maxBelow > 0 ? (-d.value / maxBelow) * (y + 30 - zeroYmm) : 0);
-            };
+            const MIN_TICK_MM = 0.8;
+            const barHs = sc.data.map((d, di) => {
+              const iv = comp ? sc.inflows![di] : Math.max(0, d.value);
+              const cv = comp ? sc.costs![di] : Math.max(0, -d.value);
+              const hA = maxAbove > 0 ? (iv / maxAbove) * (zeroYmm - y) : 0;
+              const hB = maxBelow > 0 ? (cv / maxBelow) * (y + 30 - zeroYmm) : 0;
+              return { hA: iv > 0 && hA < MIN_TICK_MM ? MIN_TICK_MM : hA, hB: cv > 0 && hB < MIN_TICK_MM ? MIN_TICK_MM : hB, iv, cv };
+            });
             doc.setDrawColor(148, 163, 184);
             doc.setLineWidth(0.3);
-            doc.line(PDF_CHART_LEFT, zeroYmm, PDF_CHART_RIGHT, zeroYmm);
+            doc.line(PDF_CHART_LEFT, zeroYmm, PDF_CHART_RIGHT, zeroYmm); // the one full-width zero line
             doc.setLineWidth(0.2);
             doc.setDrawColor(0, 0, 0);
             sc.data.forEach((d, di) => {
-              const pos = d.value >= 0;
-              const h = barH(d, di);
-              doc.setFillColor(...(pos ? T.barPos : T.bad));
-              doc.rect(geo.x(di), pos ? zeroYmm - h : zeroYmm, geo.barW, h, "F");
+              const { hA, hB, iv, cv } = barHs[di];
+              if (iv > 0) { doc.setFillColor(...T.barPos); doc.rect(geo.x(di), zeroYmm - hA, geo.barW, hA, "F"); }
+              if (cv > 0) { doc.setFillColor(...T.bad); doc.rect(geo.x(di), zeroYmm, geo.barW, hB, "F"); }
             });
             doc.setFontSize(7); // v0.6.23 S2: the bar axis labels rise from 6 pt
             doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
@@ -1087,16 +1091,20 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
               doc.text(d.label, geo.x(di) + geo.barW / 2, y + 34, { align: "center", maxWidth: geo.barW + 2 });
               if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(d.label);
             });
-            if (sc.values !== undefined) {
-              doc.setFontSize(6);
-              sc.data.forEach((d, di) => {
-                const pos = d.value >= 0;
-                const h = barH(d, di);
-                const vy = pos ? zeroYmm - h - 1 : y + 37; // positive above the bar, negative below the year labels
-                doc.text(sc.values![di], geo.x(di) + geo.barW / 2, vy, { align: "center", maxWidth: geo.barW + 2 });
-                if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(sc.values![di]);
-              });
-            }
+            // the component value labels: inflow above the green bar, outflow below the red (the net
+            // value labels a single-direction year)
+            doc.setFontSize(6);
+            sc.data.forEach((d, di) => {
+              const { hA, hB, iv, cv } = barHs[di];
+              if (iv > 0) {
+                const txt = comp && iv > 0 && cv > 0 && sc.inflowValues !== undefined ? sc.inflowValues[di] : sc.values?.[di];
+                if (txt !== undefined) { doc.text(txt, geo.x(di) + geo.barW / 2, zeroYmm - hA - 1, { align: "center", maxWidth: geo.barW + 2 }); if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(txt); }
+              }
+              if (cv > 0) {
+                const txt = comp && iv > 0 && cv > 0 && sc.costValues !== undefined ? sc.costValues[di] : sc.values?.[di];
+                if (txt !== undefined) { doc.text(txt, geo.x(di) + geo.barW / 2, Math.min(y + 37, zeroYmm + hB + 3), { align: "center", maxWidth: geo.barW + 2 }); if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(txt); }
+              }
+            });
             // v0.6.23 S6 + v0.6.24 Task G: the deal-at-a-glance events seat as gold markers on the
             // cashflow axis plus the event strip beneath, inside the W32 body.
             if (slide.events !== undefined && slide.events.length > 0) {

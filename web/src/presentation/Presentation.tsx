@@ -224,7 +224,7 @@ export function Presentation(props: { inputs: ModelInputs; result: ModelResult |
                 <div data-summary-chart="hurdle"><HurdlePlot target={inputs.targetIrr} achieved={(result.achievedIrr ?? 0) * 100} achievedMissing={result.achievedIrr === null} goalMet={displayedMeetsTarget(result, inputs.targetIrr)} solved={result.paymentAmount !== null} /></div>
                 {(() => { const bars = sl.summaryCharts.find((c) => c.kind === "bars"); return bars === undefined ? null : bars.signed === true
                   // v0.6.24 Task G (W35): the deal slide's signed cashflow row renders the per-year net, negative years below the axis
-                  ? <div data-summary-chart="bars"><CashflowBars series={bars.data} values={bars.values} forced={bars.forcedLabels} kicker={bars.kicker ?? recoveryKicker} periodNote={bars.periodNote} /></div>
+                  ? <div data-summary-chart="bars"><CashflowBars series={bars.data} values={bars.values} forced={bars.forcedLabels} inflows={bars.inflows} costs={bars.costs} inflowValues={bars.inflowValues} costValues={bars.costValues} kicker={bars.kicker ?? recoveryKicker} periodNote={bars.periodNote} /></div>
                   : <div data-summary-chart="bars"><RecoveryBars series={bars.data} peakFor={peakFor} kicker={recoveryKicker} periodNote={bars.periodNote} basis={bars.basis ?? "annual"} /></div>; })()}
               {/* v0.6.23: the period note renders once, muted, under the chart — never prefixed by the kicker */}
               {sl.events !== undefined && sl.events.length > 0 && (

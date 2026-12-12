@@ -214,7 +214,7 @@ describe("v0.6.24 Task G (W35): the deal slide's signed per-year cashflow row", 
     expect(bars.data.map((d) => d.value)).toEqual(result.yearly.map((y) => y.inflow - y.cost));
     expect(bars.data.length).toBe(result.yearly.length); // the full span from the project start
     expect(bars.data.some((d) => d.value < 0)).toBe(true); // the early cost years are negative
-    expect(bars.kicker).toBe("The yearly cash flow");
+    expect(bars.kicker).toBe("The yearly cash flow by component"); // v0.6.24.1 Task D re-anchor
   });
 
   it("screen: negative years render below the axis, positive value labels above, negative below; print: the trace carries the signed values", () => {
@@ -231,16 +231,27 @@ describe("v0.6.24 Task G (W35): the deal slide's signed per-year cashflow row", 
     expect(cf).toBeTruthy();
     const cols = Array.from(cf.querySelectorAll("[data-cashflow-column]")) as HTMLElement[];
     expect(cols.length).toBe(bars.data.length);
+    // v0.6.24.1 Task D re-anchor: a both-nonzero year signs "both" (components drawn, net never);
+    // single-direction years keep "above"/"below".
+    const both = cols.filter((c) => c.getAttribute("data-signed") === "both");
+    expect(both.length).toBe(bars.inflows!.filter((iv, k) => iv > 0 && bars.costs![k] > 0).length);
     const below = cols.filter((c) => c.getAttribute("data-signed") === "below");
-    expect(below.length).toBe(bars.data.filter((d) => d.value < 0).length);
+    expect(below.length).toBe(bars.data.filter((_, k) => bars.inflows![k] === 0 && bars.costs![k] > 0).length);
     // a negative year's value label sits in the below slot, a positive year's in the above slot
     const negIdx = bars.data.findIndex((d) => d.value < 0);
     const posIdx = bars.data.findIndex((d) => d.value > 0);
     const step = Math.max(1, Math.ceil(bars.data.length / 12));
     const forced = new Set(bars.forcedLabels ?? []);
     const shown = (k: number) => k % step === 0 || forced.has(k);
-    if (shown(negIdx)) expect(cols[negIdx].querySelector('[data-testid="cashflow-value-below"]')?.textContent).toBe(bars.values![negIdx]);
-    if (shown(posIdx)) expect(cols[posIdx].querySelector('[data-testid="cashflow-value-above"]')?.textContent).toBe(bars.values![posIdx]);
+    // v0.6.24.1 Task D: a both-nonzero year seats its components (inflow above, cost below); a
+    // single-direction year seats the net value in its slot.
+    const seatOf = (k: number, slot: "above" | "below") => {
+      const both = bars.inflows![k] > 0 && bars.costs![k] > 0;
+      if (slot === "above") return both ? bars.inflowValues![k] : bars.values![k];
+      return both ? bars.costValues![k] : bars.values![k];
+    };
+    if (shown(negIdx)) expect(cols[negIdx].querySelector('[data-testid="cashflow-value-below"]')?.textContent).toBe(seatOf(negIdx, "below"));
+    if (shown(posIdx)) expect(cols[posIdx].querySelector('[data-testid="cashflow-value-above"]')?.textContent).toBe(seatOf(posIdx, "above"));
     // print route: the signed values and year labels land in the deal page's trace
     const trace = { drawnTitles: [] as string[], drawnFigures: [] as string[][] };
     buildDeckPdf(deck, inputs.projectName, trace);

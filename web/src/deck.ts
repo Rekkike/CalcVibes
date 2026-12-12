@@ -59,6 +59,13 @@ export interface DeckChartSlot {
   // v0.6.24 Task G (W35): a signed per-year cashflow series — the bars draw above the axis for positive
   // years and below it for negative ones, the value labels print above positive bars and below negative.
   signed?: boolean;
+  // v0.6.24.1 Task D (W39c): the component series parallel to data — the engine-emitted per-year
+  // inflow and cost (consumed, never recomputed). A year with BOTH components nonzero draws the
+  // green inflow bar above the axis and the red outflow bar below it; the net bar never draws there.
+  inflows?: number[];
+  costs?: number[];
+  inflowValues?: string[];
+  costValues?: string[];
   // v0.6.23 S5: the coverage crossing composed once here ("break-even <year>"), rendered on both routes.
   crossingLabel?: string | null;
   // v0.6.8 Task G: the deck model emits the chart's kicker (an action title naming the varied
@@ -684,12 +691,21 @@ export function deckSlides(
   // nothing recomputed. The kicker re-anchors from "Even payments spread the recovery" (disclosed: that
   // wording described the inflow series, not this signed row).
   const cashflowSeries = result.yearly.map((y, k) => ({ label: yearHeader(k + 1, startYear), value: y.inflow - y.cost }));
+  const cashflowInflows = result.yearly.map((y) => y.inflow);
+  const cashflowCosts = result.yearly.map((y) => y.cost);
+  // v0.6.24.1 Task C/D: the composition years (both components nonzero — the funding-in-plus-capex-out
+  // construction years) carry their year labels by the forced set, joined to first/last/peak/jumps.
+  const cashflowForced = new Set(forcedLabelIndexes(cashflowSeries));
+  cashflowInflows.forEach((iv, k) => { if (iv > 0 && cashflowCosts[k] > 0) cashflowForced.add(k); });
   const summaryCharts: DeckChartSlot[] = [
     { kind: "hurdle", solved: result.paymentAmount !== null, ...(result.achievedIrr === null ? { achievedMissing: true } : {}), data: [
       { label: "Target", value: inputs.targetIrr },
       { label: "Achieved", value: (result.achievedIrr ?? 0) * 100 },
     ] },
-    { kind: "bars", signed: true, data: cashflowSeries, values: cashflowSeries.map((d) => money(d.value)), forcedLabels: forcedLabelIndexes(cashflowSeries), kicker: "The yearly cash flow", basis: "annual", periodNote: "Each bar is one program year: collections minus costs. Negative years sit below the axis." },
+    // v0.6.24.1 Task D: the kicker and period note re-anchor to the components wording (disclosed;
+    // the "collections minus costs" net wording retired — a both-nonzero year draws its components,
+    // never the net).
+    { kind: "bars", signed: true, data: cashflowSeries, values: cashflowSeries.map((d) => money(d.value)), forcedLabels: [...cashflowForced].sort((a, b) => a - b), inflows: cashflowInflows, costs: cashflowCosts, inflowValues: cashflowInflows.map((v) => money(v)), costValues: cashflowCosts.map((v) => money(v)), kicker: "The yearly cash flow by component", basis: "annual", periodNote: "Each year shows its collections above the axis and its costs below it; a year with both draws both, never the net." },
   ];
   if (result.residualDisclosure !== null && result.residualDisclosure !== undefined) {
     // v0.6.5 Task A (W8): the deck composes its sale disclosure from structured fields through the
