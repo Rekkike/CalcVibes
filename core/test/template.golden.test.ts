@@ -123,7 +123,8 @@ describe("Chunk 0.5: template project golden fixture", () => {
     expect(r.irrAmbiguous).toBe(true);
     expect(r.firstPaymentMonth).toBe(36);
     expect(r.operatingTotal).toBe(15375);
-    expect(Math.abs((r.achievedIrr as number) - 0.12190173489659561)).toBeLessThan(1e-9);
+    expect(Math.abs((r.achievedIrr as number) - 0.12)).toBeLessThan(1e-9); // v0.6.24.1 Task A
+    expect(Math.abs((r.achievedYearlyIrr as number) - 0.12190173489659561)).toBeLessThan(1e-9);
     expect(r.goalMet).toBe(true);
   });
 

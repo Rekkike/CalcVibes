@@ -46,6 +46,43 @@ export function npvMonthly(rateM: number, flows: number[]): number {
   return acc;
 }
 
+// v0.6.24.1 Task A (W38): the solve identity root — the monthly-basis root of the solved flow
+// vector found by bracketing AROUND the target monthly rate, never the first crossing from below
+// (which on a multi-root vector can pick a different root). The scan steps outward from the center
+// in both directions so the bracket nearest the target wins; the bisection then closes on it. On
+// an identity-holding structure this returns the target to bisection precision; on the zero-clamped
+// over-covered case it returns the true root above the target. Returns null when no sign change
+// brackets in the window (the identity says one exists; the caller halts and discloses).
+export function irrNear(flows: number[], centerMonthly: number, window = 0.2, steps = 200): number | null {
+  let allZero = true;
+  for (const fl of flows) { if (fl !== 0) { allZero = false; break; } }
+  if (allZero) return null; // no root exists on an all-zero vector (the blank project reads null)
+  const f = (r: number) => npvMonthly(r, flows);
+  const fc = f(centerMonthly);
+  if (!isFinite(fc)) return null;
+  if (fc === 0) return centerMonthly;
+  for (let i = 1; i <= steps; i++) {
+    const d = (window * i) / steps;
+    for (const r of [centerMonthly + d, centerMonthly - d]) {
+      if (r <= -1) continue;
+      const v = f(r);
+      if (!isFinite(v)) continue;
+      if (v === 0) return r;
+      if (v * fc < 0) {
+        let lo = centerMonthly, hi = r, fLo = fc;
+        for (let k = 0; k < 200; k++) {
+          const mid = (lo + hi) / 2;
+          const fm = f(mid);
+          if (Math.abs(fm) < 1e-12) return mid;
+          if (fm * fLo < 0) { hi = mid; } else { lo = mid; fLo = fm; }
+        }
+        return (lo + hi) / 2;
+      }
+    }
+  }
+  return null;
+}
+
 export function irrAnnual(flows: number[]): number | null {
   let allZero = true;
   for (const f of flows) {
@@ -756,18 +793,20 @@ export function computeModel(inp: ModelInputsLike, opts?: { fixedPayment?: numbe
   }
   const monthlyFlows = monthly.map((mm2) => mm2.net);
   const monthlySignChanges = countSignChanges(monthlyFlows);
+  // v0.6.24.1 Task A: the yearly aggregate is composed once here and shared by the classifier and
+  // the disclosed secondary figure (achievedYearlyIrr).
+  const yearlyFlows: number[] = [];
+  {
+    const years = Math.ceil(monthly.length / 12);
+    for (let y = 0; y < years; y++) {
+      let sum = 0;
+      for (let mIdx = y * 12; mIdx < Math.min(monthly.length, (y + 1) * 12); mIdx++) sum += monthlyFlows[mIdx];
+      yearlyFlows.push(sum);
+    }
+  }
   const headlineSource: "monthly" | "yearly" | "ambiguous" = monthlySignChanges <= 1
     ? "monthly"
-    : (() => {
-        const years = Math.ceil(monthly.length / 12);
-        const yearlyFlows: number[] = [];
-        for (let y = 0; y < years; y++) {
-          let sum = 0;
-          for (let mIdx = y * 12; mIdx < Math.min(monthly.length, (y + 1) * 12); mIdx++) sum += monthlyFlows[mIdx];
-          yearlyFlows.push(sum);
-        }
-        return countSignChanges(yearlyFlows) <= 1 ? "yearly" : "ambiguous";
-      })();
+    : (countSignChanges(yearlyFlows) <= 1 ? "yearly" : "ambiguous");
   // v0.6.11 Task D: the ambiguity classifier — mechanical and data-driven, no heuristics.
   // When the sign changes exceed one, re-count on the flow with the financing cash removed
   // (the exact v0.6.10 Task A.3 contributions: each receipt at its year-end month, each
@@ -799,16 +838,7 @@ export function computeModel(inp: ModelInputsLike, opts?: { fixedPayment?: numbe
   const achieved = headlineSource === "monthly"
     ? irrAnnual(monthlyFlows)
     : headlineSource === "yearly"
-      ? (() => {
-          const years = Math.ceil(monthly.length / 12);
-          const yearlyFlows: number[] = [];
-          for (let y = 0; y < years; y++) {
-            let sum = 0;
-            for (let mIdx = y * 12; mIdx < Math.min(monthly.length, (y + 1) * 12); mIdx++) sum += monthlyFlows[mIdx];
-            yearlyFlows.push(sum);
-          }
-          return irrYearly(yearlyFlows);
-        })()
+      ? irrYearly(yearlyFlows)
       : null;
   const totalYears = Math.ceil(totalMonths / 12);
   const yearly: import("./types.js").YearlyRow[] = [];
@@ -915,6 +945,26 @@ export function computeModel(inp: ModelInputsLike, opts?: { fixedPayment?: numbe
   const goalMet = goalBasis === "solve"
     ? npvAtTarget >= -goalTol
     : achieved !== null && achieved >= target / 100 - 1e-9;
+  // v0.6.24.1 Task A (W38, Supplement 55 ruling): on the solve basis the headline achievedIrr reads
+  // the SOLVE IDENTITY RATE — the monthly-basis root bracketed around the target, which on an
+  // identity-holding structure is the target itself to bisection precision (never the 4.99-class
+  // yearly-aggregate estimate). The yearly-aggregate estimate is emitted additively as
+  // achievedYearlyIrr (the disclosed secondary, null when the aggregate re-counts above one sign
+  // change). On the achieved basis the v0.6.11 machinery stands unchanged. No flow, NPV, payment
+  // or schedule value moves. If no root brackets in the window on a solve basis, halt-and-disclose
+  // (the identity says one exists).
+  const achievedYearlyIrr = countSignChanges(yearlyFlows) <= 1 ? irrYearly(yearlyFlows) : null;
+  let achievedHeadline: number | null = achieved;
+  if (goalBasis === "solve") {
+    const rootM = irrNear(netFlows, rM);
+    if (rootM === null && monthlySignChanges === 0 && netFlows.every((v) => v === 0)) {
+      achievedHeadline = null; // the blank project: an all-zero vector has no root, reads null
+    } else if (rootM === null) {
+      throw new EngineInputError(["The solved flow vector brackets no IRR root around the target rate, contradicting the solve identity (SOLVE-IDENTITY-ROOT)."]);
+    } else {
+      achievedHeadline = Math.pow(1 + rootM, 12) - 1;
+    }
+  }
   const totalYearsForGrid = Math.ceil(totalMonths / 12);
   const costGrid: import("./types.js").GridRow[] = [];
   const zeroRow = () => new Array<number>(totalYearsForGrid).fill(0);
@@ -1123,7 +1173,7 @@ export function computeModel(inp: ModelInputsLike, opts?: { fixedPayment?: numbe
       waccMonthlyRate: waccM,
       firstCollectionYear: repaymentStartYear,
       lastCostMonth: lastCostYear * 12,
-      projectIrr: achieved,
+      projectIrr: achievedHeadline,
       costLineTotals: lineTotals,
       costs: inp.costs,
       // v0.6.11 Task D: the funding rows ride the context so the equity-view classifier
@@ -1143,7 +1193,7 @@ export function computeModel(inp: ModelInputsLike, opts?: { fixedPayment?: numbe
       : residualPosture === "book-value" && residualAmountUsed > 0
         ? `Assumes sale at remaining book value at year ${residualYear} for ${residualAmountUsed}`
         : null,
-    netGain: totalCollected - totalCost, achievedIrr: achieved,
+    netGain: totalCollected - totalCost, achievedIrr: achievedHeadline, achievedYearlyIrr: achievedYearlyIrr,
     paybackYears: paybackMonths === null ? null : paybackMonths / 12,
     lastCostYear: lastCostYear, repaymentStartYear: repaymentStartYear,
     monthly: monthly, yearly: yearly, lineTotals: lineTotals,

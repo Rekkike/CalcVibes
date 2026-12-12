@@ -27,7 +27,8 @@ describe("CP-1 Mode B operating basis", () => {
     expect(Math.abs(b.result.costNpv - 6641866.07220)).toBeLessThan(0.01);
     expect(b.result.operatingTotal).toBe(21000);
     expect(b.result.operatingLines[0].effectiveWindow).toEqual([36, 147]);
-    expect(Math.abs((b.result.achievedIrr as number) - 0.1240712474763868)).toBeLessThan(1e-9);
+    expect(Math.abs((b.result.achievedIrr as number) - 0.12243571959555233)).toBeLessThan(1e-9); // v0.6.24.1 Task A: the identity root above the target
+    expect(Math.abs((b.result.achievedYearlyIrr as number) - 0.1240712474763868)).toBeLessThan(1e-9);
     expect(b.result.goalMet).toBe(true);
     expect(b.result.signChanges).toBe(75);
     expect(b.result.irrAmbiguous).toBe(true);
@@ -53,7 +54,8 @@ describe("CP-1 Mode B operating basis", () => {
     expect(withM.result.operatingLines[0].effectiveWindow).toEqual([36, 150]);
     expect(withM.result.operatingTotal).toBe(21562.50);
     expect(Math.abs(withM.result.costNpv - 6642003.79684)).toBeLessThan(0.01);
-    expect(Math.abs((withM.result.achievedIrr as number) - 0.12427793390192099)).toBeLessThan(1e-9);
+    expect(Math.abs((withM.result.achievedIrr as number) - 0.12270738214453814)).toBeLessThan(1e-9); // v0.6.24.1 Task A: the identity root above the target
+    expect(Math.abs((withM.result.achievedYearlyIrr as number) - 0.12427793390192099)).toBeLessThan(1e-9);
     expect(withM.result.goalMet).toBe(true);
     expect(withM.result.signChanges).toBe(77);
     expect(withM.result.irrAmbiguous).toBe(true);

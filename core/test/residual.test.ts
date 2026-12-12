@@ -31,7 +31,8 @@ describe("Chunk 3: residual value on the collections side", () => {
     expect(Math.abs((r.paymentAmount as number) - 347340.22763)).toBeLessThan(0.01);
     expect(r.signChanges).toBe(3);
     expect(r.irrAmbiguous).toBe(true);
-    expect(Math.abs((r.achievedIrr as number) - 0.12729246446263132)).toBeLessThan(1e-9);
+    expect(Math.abs((r.achievedIrr as number) - 0.12)).toBeLessThan(1e-9); // v0.6.24.1 Task A
+    expect(Math.abs((r.achievedYearlyIrr as number) - 0.12729246446263132)).toBeLessThan(1e-9);
   });
 
   it("directional: a larger residual strictly lowers the solved payment at positive target rates", () => {

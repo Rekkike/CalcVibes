@@ -87,7 +87,8 @@ describe("v0.6.10 Task F — the program fixture's solved figures (reproduction 
     const r = computeModel(programFixture0610());
     expect(r.signChanges).toBe(3);
     expect(r.irrAmbiguous).toBe(true);
-    expect(r.achievedIrr).toBe(0.06050952135640186);
+    expect(r.achievedIrr).toBeCloseTo(0.06, 9); // v0.6.24.1 Task A: the solve identity rate
+    expect(r.achievedYearlyIrr).toBe(0.06050952135640186); // the disclosed secondary
     expect(r.goalMet).toBe(true);
     const y1 = r.yearly.find((y) => y.year === 1)!;
     const y5 = r.yearly.find((y) => y.year === 5)!;

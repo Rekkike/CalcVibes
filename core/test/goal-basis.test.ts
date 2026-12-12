@@ -85,8 +85,11 @@ describe("v0.6.24 Task A: the goal basis", () => {
     expect(r.npvAtTarget).toBeGreaterThanOrEqual(-tol);
     expect(r.goalBasis).toBe("solve");
     expect(r.goalMet).toBe(true); // the PRE of record: false on main under the achieved rule (achievedIrr null)
-    // the display estimator is unchanged: achievedIrr and the ambiguity machinery move nothing
-    expect(r.achievedIrr).toBeNull(); // the monthly estimator finds no unique root; the headline machinery stands
+    // v0.6.24.1 Task A re-anchor: on the solve basis the headline reads the solve identity rate
+    // (the target to bisection precision) even when the monthly estimator is ambiguous; the
+    // yearly-aggregate estimate rides as the disclosed secondary.
+    expect(r.achievedIrr).toBeCloseTo(0.08, 9);
+    expect(r.achievedYearlyIrr).toBeNull(); // the case of record's aggregate re-counts above one sign change
     expect(r.headlineSource).toBeDefined();
   });
 
@@ -147,6 +150,9 @@ describe("v0.6.24 Task A: the goal basis", () => {
     expect(rf.goalBasis).toBe("solve");
     expect(rf.solvedClamped).toBe(true);
     expect(rf.paymentAmount).toBe(0);
+    // v0.6.24.1 Task A: on the clamped solve basis the headline is the identity root ABOVE the
+    // target (npvAtTarget > 0), not the target itself
+    expect(rf.achievedIrr).toBeCloseTo(0.380456323097486, 12); // this fixture's identity root above the 12% target
     expect(rf.goalMet).toBe(true); // FIX-A outcome unchanged; npvAtTarget > 0 subsumes
     expect(rf.totalCollected).toBe(129000000); // 29 x 1M evaluated + 100M residual
   });
