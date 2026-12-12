@@ -588,46 +588,65 @@ export function FlowCoverage(props: { flow: DeckFlow }) {
   );
 }
 
-// v0.6.24 Task G (W35, the user's ruled direction): the signed per-year cashflow row — one bar per
-// program year over the full span, the early cost years below the axis. The axis sits at its true share
-// of the signed range (zeroY), positive bars draw upward in the inflow ink, negative bars downward in
-// the cost ink, positive value labels print above their bar and negative ones below the year labels.
-// Composed once in the deck model; nothing is recomputed here.
+// v0.6.24 Task G (W35) / v0.6.24.1 Tasks C+D: the signed per-year cashflow row — one bar per program
+// year over the full span. Task D (W39c): a year with BOTH components nonzero (the engine-emitted
+// inflow and cost) draws the GREEN inflow bar above the axis and the RED outflow bar below it, seated
+// in the year column — the NET bar never draws in such a year; a single-direction year keeps its
+// single signed bar, identical to its component. The value labels seat each component: the inflow
+// label above the green bar, the outflow label below the red. Task C (W39a/W39b): ONE full-width
+// continuous zero line spans the whole chart (the per-column segments retired), and a near-zero year
+// renders an honest minimum tick — its true height at a visible floor, never a full bar. Composed
+// once in the deck model; nothing is recomputed here.
 export function CashflowBars(props: {
   series: { label: string; value: number }[];
   values?: string[];
   forced?: number[];
+  inflows?: number[];
+  costs?: number[];
+  inflowValues?: string[];
+  costValues?: string[];
   kicker?: string;
   periodNote?: string;
 }) {
-  const { series, values, forced, kicker, periodNote } = props;
-  const maxAbove = Math.max(0, ...series.map((d) => d.value));
-  const maxBelow = Math.max(0, ...series.map((d) => -d.value));
+  const { series, values, forced, inflows, costs, inflowValues, costValues, kicker, periodNote } = props;
+  const hasComponents = inflows !== undefined && costs !== undefined && inflows.length === series.length && costs.length === series.length;
+  const maxAbove = Math.max(0, ...(hasComponents ? inflows! : series.map((d) => d.value)));
+  const maxBelow = Math.max(0, ...(hasComponents ? costs! : series.map((d) => -d.value)));
   const span = Math.max(1e-12, maxAbove + maxBelow);
   const zeroY = (maxBelow / span) * 100;
   const labelStep = Math.max(1, Math.ceil(series.length / 12));
   const showLabel = (k: number) => k % labelStep === 0 || (forced !== undefined && forced.includes(k));
   const colMin = 26;
+  const SVG_H = 120; // px, fixed so the full-width axis overlay aligns with every column's axis
+  const LABEL_H = 14; // px, the value-above slot's fixed height
+  const MIN_TICK = 2; // viewBox units: the honest visible floor for a near-zero bar, never a full bar
+  const tick = (h: number, v: number) => (v > 0 && h < MIN_TICK ? MIN_TICK : h);
   return (
     <div data-testid="cashflow-bars" data-signed="true" className="chart-block">
       {kicker !== undefined && <p data-testid="chart-kicker" className="chart-kicker">{kicker}</p>}
       {periodNote !== undefined && <p data-testid="recovery-period-note" className="muted recovery-period-note">{periodNote}</p>}
       <div data-testid="recovery-scroll" className="recovery-scroll">
-        <div className="recovery-grid" style={{ minWidth: `${series.length * colMin}px` }}>
+        <div className="recovery-grid cashflow-grid" style={{ minWidth: `${series.length * colMin}px` }}>
+          {/* Task C (W39a): one full-width continuous zero line across the entire chart, aligned to
+              every column's axis (the per-column segments are retired) */}
+          <div data-testid="cashflow-zero-line" className="cashflow-zero-line" style={{ top: `${LABEL_H + (SVG_H * zeroY) / 100}px` }} />
           {series.map((d, k) => {
-            const pos = d.value >= 0;
-            const h = pos
-              ? (maxAbove > 0 ? (d.value / maxAbove) * zeroY : 0)
-              : (maxBelow > 0 ? (-d.value / maxBelow) * (100 - zeroY) : 0);
+            const iv = hasComponents ? inflows![k] : Math.max(0, d.value);
+            const cv = hasComponents ? costs![k] : Math.max(0, -d.value);
+            const both = iv > 0 && cv > 0;
+            const hA = tick(maxAbove > 0 ? (iv / maxAbove) * zeroY : 0, iv);
+            const hB = tick(maxBelow > 0 ? (cv / maxBelow) * (100 - zeroY) : 0, cv);
+            const aboveLabel = both ? (inflowValues !== undefined ? inflowValues[k] : undefined) : (values !== undefined ? values[k] : undefined);
+            const belowLabel = both ? (costValues !== undefined ? costValues[k] : undefined) : (values !== undefined ? values[k] : undefined);
             return (
-              <div key={k} data-cashflow-column={k} data-signed={pos ? "above" : "below"} className="recovery-column">
-                <span data-testid="cashflow-value-above" className="bar-value-label cashflow-value-above">{pos && showLabel(k) && values !== undefined ? values[k] : "\u00a0"}</span>
-                <svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true" className="recovery-bar-svg cashflow-bar-svg">
-                  <line x1={0} x2={10} y1={zeroY} y2={zeroY} stroke="rgba(148,163,184,0.6)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-                  <rect x={0} y={pos ? zeroY - h : zeroY} width={10} height={h} fill={pos ? CHART_COLORS.inflowBar : CHART_COLORS.costBar} rx={2} />
+              <div key={k} data-cashflow-column={k} data-signed={both ? "both" : iv > 0 ? "above" : "below"} data-components={both ? "both" : "single"} className="recovery-column">
+                <span data-testid="cashflow-value-above" className="bar-value-label cashflow-value-above">{iv > 0 && showLabel(k) && aboveLabel !== undefined ? aboveLabel : "\u00a0"}</span>
+                <svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true" className="recovery-bar-svg cashflow-bar-svg" style={{ height: `${SVG_H}px` }}>
+                  {iv > 0 && <rect data-cashflow-bar="inflow" x={0} y={zeroY - hA} width={10} height={hA} fill={CHART_COLORS.inflowBar} rx={2} />}
+                  {cv > 0 && <rect data-cashflow-bar="cost" x={0} y={zeroY} width={10} height={hB} fill={CHART_COLORS.costBar} rx={2} />}
                 </svg>
                 <span data-testid="bar-year-label" {...(!showLabel(k) ? { "data-thinned": "true" } : {})} className="bar-year-label">{showLabel(k) ? d.label : "\u00a0"}</span>
-                <span data-testid="cashflow-value-below" className="bar-value-label cashflow-value-below">{!pos && showLabel(k) && values !== undefined ? values[k] : "\u00a0"}</span>
+                <span data-testid="cashflow-value-below" className="bar-value-label cashflow-value-below">{cv > 0 && showLabel(k) && belowLabel !== undefined ? belowLabel : "\u00a0"}</span>
               </div>
             );
           })}

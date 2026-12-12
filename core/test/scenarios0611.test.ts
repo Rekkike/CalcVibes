@@ -33,7 +33,8 @@ describe("v0.6.11 Task A — the named set degrades per scenario", () => {
     expect(b.paymentAmount).toBe(2843365.6055825967);
     expect(b.totalCost).toBe(628250000);
     expect(b.paymentCount).toBe(240);
-    expect(b.achievedIrr).toBe(0.06050952135640186);
+    expect(b.achievedIrr).toBeCloseTo(0.06, 9); // v0.6.24.1 Task A
+    expect(b.achievedYearlyIrr).toBe(0.06050952135640186);
     expect(b.npvAtWacc).toBe(52409252.63203347);
     expect(b.netGain).toBe(227657745.3398229);
     expect(b.paybackYears).toBe(13.853998049333244);
@@ -57,7 +58,8 @@ describe("v0.6.11 Task A — the named set degrades per scenario", () => {
     expect(p.paymentAmount).toBe(3708855.5523114554);
     expect(p.totalCost).toBe(667682706.419);
     expect(p.paymentCount).toBe(228);
-    expect(p.achievedIrr).toBe(0.08046703557679658);
+    expect(p.achievedIrr).toBeCloseTo(0.08, 9); // v0.6.24.1 Task A
+    expect(p.achievedYearlyIrr).toBe(0.08046703557679658);
     expect(p.npvAtWacc).toBe(121924692.91236979);
     expect(p.netGain).toBe(351436359.5080104);
     expect(p.paybackYears).toBe(11.985852760533378);
@@ -160,7 +162,8 @@ describe("v0.6.11 Task D — the engine-composed ambiguity notes, mechanically c
     expect(r.signChanges).toBe(3);
     expect(r.irrAmbiguous).toBe(true);
     expect(r.headlineSource).toBe("ambiguous");
-    expect(r.achievedIrr).toBeNull();
+    expect(r.achievedIrr).toBeCloseTo(0.06, 9); // v0.6.24.1 Task A: solve basis reads the identity rate even on the ambiguous aggregate
+    expect(r.achievedYearlyIrr).toBeNull(); // the aggregate re-counts above one sign change
     expect(r.npvAtWacc).toBe(77441739.92188473);
     expect(r.mirr).toBe(0.04630847078820022);
     expect(r.netGain).toBe(344415174.435475);

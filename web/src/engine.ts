@@ -14,6 +14,13 @@ export function roundForDisplay(value: number, digits: number = 2): number {
 // on the "achieved" basis the standing estimator wording stands. When the rounded achieved and target
 // read equal but the flag differs, the achieved precision escalates so the sentence can never read
 // "5% against 5% — not achieved".
+// v0.6.24.1 Task B (W38): the green rule — an ok/green tone renders only when the DISPLAYED
+// achieved figure meets the target. On the solve basis the displayed figure is the solve identity
+// rate, so the tile, the ball, the band and the verdict can never disagree with the flag.
+export function displayedMeetsTarget(result: { achievedIrr: number | null }, targetIrr: number): boolean {
+  return result.achievedIrr !== null && result.achievedIrr >= targetIrr / 100 - 1e-9;
+}
+
 export function verdictSentence(result: { goalMet: boolean; goalBasis: "solve" | "achieved"; achievedIrr: number | null }, targetIrr: number): string {
   const targetTxt = roundForDisplay(targetIrr, 2) + "%";
   const achieved = result.achievedIrr;
@@ -191,4 +198,4 @@ export const TERM_GLOSSES: { term: string; gloss: string }[] = [
   { term: "WACC", gloss: "the weighted average cost of capital, the benchmark a positive NPV must clear" },
 ];
 
-export const VERSION = "v0.6.24";
+export const VERSION = "v0.6.24.1";

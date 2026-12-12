@@ -17,7 +17,8 @@ describe("CP-2 repayment start override", () => {
     expect(Math.abs((r.profitabilityIndex as number) - 1.13701)).toBeLessThan(1e-4);
     expect(Math.abs((r.discountedPaybackYears as number) - 7.72609)).toBeLessThan(1e-4);
     expect(Math.abs((r.mirr as number) - 0.08641195)).toBeLessThan(1e-6);
-    expect(Math.abs((r.achievedIrr as number) - 0.12245908592448196)).toBeLessThan(1e-9);
+    expect(Math.abs((r.achievedIrr as number) - 0.12)).toBeLessThan(1e-9); // v0.6.24.1 Task A
+    expect(Math.abs((r.achievedYearlyIrr as number) - 0.12245908592448196)).toBeLessThan(1e-9);
     expect(r.goalMet).toBe(true);
     expect(r.signChanges).toBe(9);
     expect(r.irrAmbiguous).toBe(true);
@@ -38,7 +39,8 @@ describe("CP-2 repayment start override", () => {
     expect(Math.abs((r.profitabilityIndex as number) - 1.13681)).toBeLessThan(1e-4);
     expect(Math.abs((r.discountedPaybackYears as number) - 7.72610)).toBeLessThan(1e-4);
     expect(Math.abs((r.mirr as number) - 0.08638338)).toBeLessThan(1e-6);
-    expect(Math.abs((r.achievedIrr as number) - 0.12246379998352153)).toBeLessThan(1e-9);
+    expect(Math.abs((r.achievedIrr as number) - 0.12)).toBeLessThan(1e-9); // v0.6.24.1 Task A
+    expect(Math.abs((r.achievedYearlyIrr as number) - 0.12246379998352153)).toBeLessThan(1e-9);
     expect(r.signChanges).toBe(55);
     expect(r.firstPaymentMonth).toBe(24);
     expect(r.operatingLines[0].effectiveWindow).toEqual([24, 105]);

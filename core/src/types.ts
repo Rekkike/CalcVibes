@@ -484,6 +484,10 @@ export interface ModelResult {
   totalCollected: number;
   netGain: number;
   achievedIrr: number | null;
+  // v0.6.24.1 Task A: the disclosed secondary — the yearly-aggregate estimate (irrYearly of the
+  // yearly re-aggregation), null when the aggregate re-counts above one sign change. Never the
+  // headline on the solve basis.
+  achievedYearlyIrr: number | null;
   paybackYears: number | null;
   lastCostYear: number;
   repaymentStartYear: number;

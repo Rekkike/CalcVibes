@@ -1203,16 +1203,30 @@
 
 [data-testid="presentation"] .summary-charts {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column; /* v0.6.24.1 Task E (W40): the deal slide reads as rows, not side-by-side columns */
   gap: var(--space-3);
   margin: var(--space-3) 0;
   width: 100%;
   box-sizing: border-box;
 }
 
-[data-testid="presentation"] .summary-charts > div {
+[data-testid="presentation"] .deal-glance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+[data-testid="presentation"] .deal-glance > div {
   flex: 1 1 260px;
   min-width: 0;
+  box-sizing: border-box;
+}
+
+[data-testid="presentation"] .deal-cashflow-row {
+  width: 100%; /* the yearly cashflow is the widest figure on the slide */
+  flex: none;
   box-sizing: border-box;
 }
 
@@ -1521,3 +1535,10 @@
 .app-root .flow-refusal { margin: 2px 0; }
 .app-root .flow-pairing-table td, .app-root .flow-pairing-table th { white-space: nowrap; }
 .app-root .flow-pairing-table select { max-width: 16rem; }
+
+/* v0.6.24.1 Task C: the cashflow row — one full-width continuous zero line (aligned via the fixed
+   svg/label heights), the per-column axis segments retired. */
+[data-testid="presentation"] .cashflow-grid { position: relative; }
+[data-testid="presentation"] .cashflow-zero-line { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid rgba(148, 163, 184, 0.75); pointer-events: none; }
+[data-testid="presentation"] .cashflow-bar-svg { display: block; width: 100%; }
+[data-testid="presentation"] .cashflow-value-above, [data-testid="presentation"] .cashflow-value-below { display: block; height: 14px; }

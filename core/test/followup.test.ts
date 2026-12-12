@@ -31,7 +31,8 @@ describe("Task A: solveTerm fixed-point window and shortfall semantics", () => {
     expect(b.result.operatingTotal).toBe(21000);
     expect(Math.abs((b.minimalityShortfall as number) - 22467.74)).toBeLessThan(0.01);
     expect(Math.abs((b.shortfall as number) - -77334.25155)).toBeLessThan(0.01);
-    expect(Math.abs((b.result.achievedIrr as number) - 0.1240712474763868)).toBeLessThan(1e-9);
+    expect(Math.abs((b.result.achievedIrr as number) - 0.12243571959555233)).toBeLessThan(1e-9); // v0.6.24.1 Task A: the identity root above the target (npvAtTarget > 0)
+    expect(Math.abs((b.result.achievedYearlyIrr as number) - 0.1240712474763868)).toBeLessThan(1e-9); // the disclosed secondary
     expect(b.result.signChanges).toBe(75);
     expect(b.result.goalMet).toBe(true);
   });
@@ -46,7 +47,8 @@ describe("Task A: solveTerm fixed-point window and shortfall semantics", () => {
     expect(withM.result.operatingTotal).toBe(21562.50);
     expect(Math.abs((withM.minimalityShortfall as number) - 8473.28)).toBeLessThan(0.01);
     expect(Math.abs((withM.shortfall as number) - -87303.85967)).toBeLessThan(0.01);
-    expect(Math.abs((withM.result.achievedIrr as number) - 0.12427793390192099)).toBeLessThan(1e-9);
+    expect(Math.abs((withM.result.achievedIrr as number) - 0.12270738214453814)).toBeLessThan(1e-9); // v0.6.24.1 Task A: the identity root above the target
+    expect(Math.abs((withM.result.achievedYearlyIrr as number) - 0.12427793390192099)).toBeLessThan(1e-9);
     expect(withM.result.signChanges).toBe(77);
     const without = solveTerm(base(), 394900);
     expect(without.paymentCount).toBe(38);

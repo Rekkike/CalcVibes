@@ -1,7 +1,7 @@
 import type { ModelInputs, ModelResult, TariffRow, TimelinePhase, TimelineTie } from "../../core/src/types.js";
 import { GANTT_LANE_LABEL_CHARS, layoutGateLabels, layoutLane, layoutMilestoneRows, markerPosition, wrapLabel } from "./ganttLayout.js";
 import type { GanttBarLaid } from "./ganttLayout.js";
-import { moneyForDisplay, percentTwoForDisplay, percentTwoOrDash, dscrTwoForDisplay, deckMoneyForDisplay, deckYearsForDisplay, computeModel, entryToValue, feeForDisplay, unitPriceForDisplay, percentOneForDisplay, roundForDisplay, TERM_GLOSSES } from "./engine.js";
+import { moneyForDisplay, percentTwoForDisplay, percentTwoOrDash, dscrTwoForDisplay, deckMoneyForDisplay, deckYearsForDisplay, computeModel, entryToValue, feeForDisplay, unitPriceForDisplay, percentOneForDisplay, roundForDisplay, displayedMeetsTarget, TERM_GLOSSES } from "./engine.js";
 import type { EntryUnit } from "./engine.js";
 import { scenarioResults } from "../../core/src/scenarios.js";
 import { DECISION_DISCLOSURE, TIMELINE_EVENT_LABELS, availableEngineEvents, composeFlow, composeInvestment, flowSourceKindLabel, flowUseBucketOf, resolveMilestone, programSpanYears, timelineAuthored, timelineOf, timelineWindow, validateTimeline, visibleLanes, yearHeader, yearMonthHeader , deckTitlesOf, FLOW_EQUITY_USE, FLOW_SERVICE_USE } from "./state.js";
@@ -28,6 +28,16 @@ function forcedLabelIndexes(data: { value: number }[]): number[] {
   return [...forced].sort((a, b) => a - b);
 }
 
+// v0.6.24.1 Task B: the achieved tile's disclosure — the yearly-aggregate estimate as the
+// disclosed secondary (never the headline) and the shortened ambiguity note on a multi-sign-change
+// vector. Undefined when neither applies.
+function irrTileDisclosure(result: import("../../core/src/types.js").ModelResult): string | undefined {
+  const parts: string[] = [];
+  if (result.achievedYearlyIrr !== null) parts.push(`the yearly-aggregate estimate reads ${percentTwoForDisplay(result.achievedYearlyIrr)}`);
+  if (result.signChanges > 1) parts.push(`the net flow alternates ${result.signChanges} times, so the IRR may not be unique`);
+  return parts.length > 0 ? parts.join("; ") : undefined;
+}
+
 export interface DeckChartSlot {
   kind: "donut" | "bars" | "rows" | "coverage" | "hurdle";
   data: { label: string; value: number }[];
@@ -49,6 +59,13 @@ export interface DeckChartSlot {
   // v0.6.24 Task G (W35): a signed per-year cashflow series — the bars draw above the axis for positive
   // years and below it for negative ones, the value labels print above positive bars and below negative.
   signed?: boolean;
+  // v0.6.24.1 Task D (W39c): the component series parallel to data — the engine-emitted per-year
+  // inflow and cost (consumed, never recomputed). A year with BOTH components nonzero draws the
+  // green inflow bar above the axis and the red outflow bar below it; the net bar never draws there.
+  inflows?: number[];
+  costs?: number[];
+  inflowValues?: string[];
+  costValues?: string[];
   // v0.6.23 S5: the coverage crossing composed once here ("break-even <year>"), rendered on both routes.
   crossingLabel?: string | null;
   // v0.6.8 Task G: the deck model emits the chart's kicker (an action title naming the varied
@@ -415,11 +432,13 @@ export function deckSlides(
     disclosures: [],
     tiles: [
       { label: "Cost NPV", value: money(result.costNpv), rawValue: result.costNpv, disclosure: "at the target rate" },
-      { label: "Achieved IRR", value: percentTwoOrDash(result.achievedIrr), rawValue: result.achievedIrr, tone: result.goalMet ? "ok" : "bad" },
+      // v0.6.24.1 Task B: the green rule — the tone follows the DISPLAYED figure meeting the target;
+      // the tile carries the yearly-aggregate secondary and the shortened ambiguity note.
+      { label: "Achieved IRR", value: percentTwoOrDash(result.achievedIrr), rawValue: result.achievedIrr, tone: displayedMeetsTarget(result, inputs.targetIrr) ? "ok" : "bad", disclosure: irrTileDisclosure(result) },
       { label: "Payback", value: result.paybackYears === null ? "—" : deckYearsForDisplay(result.paybackYears), rawValue: result.paybackYears },
       { label: "Solved payment", value: result.paymentAmount === null ? "—" : fee(result.paymentAmount), rawValue: result.paymentAmount },
       { label: "Collected vs cost", value: `${money(result.totalCollected)} vs ${money(result.totalCost)}`, rawValue: result.totalCollected },
-      { label: "Verdict", value: result.goalMet ? "Target met" : "Target missed", tone: result.goalMet ? "ok" : "bad" },
+      { label: "Verdict", value: result.goalMet ? "Target met" : "Target missed", tone: displayedMeetsTarget(result, inputs.targetIrr) ? "ok" : "bad" },
     ],
     donuts: summaryDonuts,
   });
@@ -654,7 +673,7 @@ export function deckSlides(
     { label: "Total cost", value: money(result.totalCost), rawValue: result.totalCost },
     { label: "Total collected", value: money(result.totalCollected), rawValue: result.totalCollected },
     { label: "Net gain", value: money(result.netGain), tone: result.netGain >= 0 ? "ok" : "bad", rawValue: result.netGain },
-    { label: "Achieved IRR", value: `${percentTwoOrDash(result.achievedIrr)} vs ${percentTwoForDisplay(inputs.targetIrr / 100)} target`, tone: result.goalMet ? "ok" : "bad", rawValue: result.achievedIrr },
+    { label: "Achieved IRR", value: `${percentTwoOrDash(result.achievedIrr)} vs ${percentTwoForDisplay(inputs.targetIrr / 100)} target`, tone: displayedMeetsTarget(result, inputs.targetIrr) ? "ok" : "bad", rawValue: result.achievedIrr, disclosure: irrTileDisclosure(result) },
     { label: "NPV at WACC", value: money(result.npvAtWacc), tone: result.npvAtWacc >= 0 ? "ok" : "bad", rawValue: result.npvAtWacc },
     { label: "Payback (nominal)", value: result.paybackYears === null ? "—" : deckYearsForDisplay(result.paybackYears), rawValue: result.paybackYears },
   ];
@@ -672,12 +691,21 @@ export function deckSlides(
   // nothing recomputed. The kicker re-anchors from "Even payments spread the recovery" (disclosed: that
   // wording described the inflow series, not this signed row).
   const cashflowSeries = result.yearly.map((y, k) => ({ label: yearHeader(k + 1, startYear), value: y.inflow - y.cost }));
+  const cashflowInflows = result.yearly.map((y) => y.inflow);
+  const cashflowCosts = result.yearly.map((y) => y.cost);
+  // v0.6.24.1 Task C/D: the composition years (both components nonzero — the funding-in-plus-capex-out
+  // construction years) carry their year labels by the forced set, joined to first/last/peak/jumps.
+  const cashflowForced = new Set(forcedLabelIndexes(cashflowSeries));
+  cashflowInflows.forEach((iv, k) => { if (iv > 0 && cashflowCosts[k] > 0) cashflowForced.add(k); });
   const summaryCharts: DeckChartSlot[] = [
     { kind: "hurdle", solved: result.paymentAmount !== null, ...(result.achievedIrr === null ? { achievedMissing: true } : {}), data: [
       { label: "Target", value: inputs.targetIrr },
       { label: "Achieved", value: (result.achievedIrr ?? 0) * 100 },
     ] },
-    { kind: "bars", signed: true, data: cashflowSeries, values: cashflowSeries.map((d) => money(d.value)), forcedLabels: forcedLabelIndexes(cashflowSeries), kicker: "The yearly cash flow", basis: "annual", periodNote: "Each bar is one program year: collections minus costs. Negative years sit below the axis." },
+    // v0.6.24.1 Task D: the kicker and period note re-anchor to the components wording (disclosed;
+    // the "collections minus costs" net wording retired — a both-nonzero year draws its components,
+    // never the net).
+    { kind: "bars", signed: true, data: cashflowSeries, values: cashflowSeries.map((d) => money(d.value)), forcedLabels: [...cashflowForced].sort((a, b) => a - b), inflows: cashflowInflows, costs: cashflowCosts, inflowValues: cashflowInflows.map((v) => money(v)), costValues: cashflowCosts.map((v) => money(v)), kicker: "The yearly cash flow by component", basis: "annual", periodNote: "Each year shows its collections above the axis and its costs below it; a year with both draws both, never the net." },
   ];
   if (result.residualDisclosure !== null && result.residualDisclosure !== undefined) {
     // v0.6.5 Task A (W8): the deck composes its sale disclosure from structured fields through the

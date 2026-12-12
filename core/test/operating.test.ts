@@ -29,7 +29,8 @@ describe("CP-1 operating lines and maintenance", () => {
     expect(Math.abs((r.profitabilityIndex as number) - 1.17888)).toBeLessThan(1e-4);
     expect(Math.abs((r.discountedPaybackYears as number) - 8.47095)).toBeLessThan(1e-4);
     expect(Math.abs((r.mirr as number) - 0.08754387)).toBeLessThan(1e-6);
-    expect(Math.abs((r.achievedIrr as number) - 0.12190173489659561)).toBeLessThan(1e-9);
+    expect(Math.abs((r.achievedIrr as number) - 0.12)).toBeLessThan(1e-9); // v0.6.24.1 Task A
+    expect(Math.abs((r.achievedYearlyIrr as number) - 0.12190173489659561)).toBeLessThan(1e-9);
     expect(r.goalMet).toBe(true);
     expect(r.signChanges).toBe(55);
     expect(r.irrAmbiguous).toBe(true);
@@ -51,7 +52,8 @@ describe("CP-1 operating lines and maintenance", () => {
     expect(Math.abs((r.profitabilityIndex as number) - 1.16674)).toBeLessThan(1e-4);
     expect(Math.abs((r.discountedPaybackYears as number) - 8.47143)).toBeLessThan(1e-4);
     expect(Math.abs((r.mirr as number) - 0.08628425)).toBeLessThan(1e-6);
-    expect(Math.abs((r.achievedIrr as number) - 0.12207423730225236)).toBeLessThan(1e-9);
+    expect(Math.abs((r.achievedIrr as number) - 0.12)).toBeLessThan(1e-9); // v0.6.24.1 Task A
+    expect(Math.abs((r.achievedYearlyIrr as number) - 0.12207423730225236)).toBeLessThan(1e-9);
     expect(r.signChanges).toBe(55);
     expect(r.firstPaymentMonth).toBe(36);
     const rent2 = r.operatingLines.find((o) => o.id === "o1");
@@ -67,7 +69,8 @@ describe("CP-1 operating lines and maintenance", () => {
     expect(Math.abs((r.paymentAmount as number) - 476527.91898)).toBeLessThan(0.01);
     expect(Math.abs(r.totalCost - 7884026.66667)).toBeLessThan(0.01);
     expect(Math.abs(r.operatingTotal - 34166.66667)).toBeLessThan(0.01);
-    expect(Math.abs((r.achievedIrr as number) - 0.12190568237532207)).toBeLessThan(1e-9);
+    expect(Math.abs((r.achievedIrr as number) - 0.12)).toBeLessThan(1e-9); // v0.6.24.1 Task A
+    expect(Math.abs((r.achievedYearlyIrr as number) - 0.12190568237532207)).toBeLessThan(1e-9);
     expect(r.signChanges).toBe(55);
     expect(r.irrAmbiguous).toBe(true);
   });

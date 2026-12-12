@@ -40,7 +40,7 @@ describe("chunk 7: section parity and presentation", () => {
     expect(screen.getByTestId("yearly-table").querySelectorAll("tbody tr").length).toBe(23);
     expect(screen.getByTestId("cost-composition").textContent).toContain("Container shore power — engineering & studies (RSP JV)");
     expect(byStat("paybackYears").textContent).toBe("13.854");
-    expect(byStat("achievedIrr").textContent).toBe("6.05%");
+    expect(byStat("achievedIrr").textContent).toBe("6%"); // v0.6.24.1 Task A/B: the solve identity rate
     expect(screen.getByTestId("goal-check").textContent).toContain("by construction");
     // The program fixture's net flow carries 3 sign changes (the funding receipts ride the
     // collections side), so the honest ambiguity warning renders.

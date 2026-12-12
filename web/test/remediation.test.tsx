@@ -278,7 +278,7 @@ describe("Task R5: CHART-WHOLE / CHART-PURPOSE", () => {
     const summaryBars = document.querySelector('[data-summary-chart="bars"]');
     expect(summaryHurdle?.querySelector('[data-testid="hurdle-target-dot"]')).toBeTruthy();
     // v0.6.24 Task G re-anchor: the deal slide's bars slot is the signed cashflow row with its own kicker
-    expect(summaryBars?.querySelector('[data-testid="chart-kicker"]')?.textContent).toBe("The yearly cash flow");
+    expect(summaryBars?.querySelector('[data-testid="chart-kicker"]')?.textContent).toBe("The yearly cash flow by component"); // v0.6.24.1 Task D re-anchor
   });
 
   it("PEAK-FORMAT: the peak label equals the display formatter output of the engine peak at the unit in force (v0.6.10 re-anchor: the program peak is a recovery bucket sum at width 2 and names its calendar range through the loader-preset 2026)", async () => {
