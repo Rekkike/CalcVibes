@@ -911,6 +911,16 @@ export function buildDeckPdf(model: DeckModel, projectName: string, trace?: Deck
           const valLines = doc.splitTextToSize(t.value, cardW - 6) as string[];
           doc.text(valLines[valLines.length - 1], x + cardW - 3, y + cardH - 3, { align: "right" });
           doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
+          // v0.6.24.1 Task B: the tile disclosure (the yearly-aggregate secondary, the shortened
+          // ambiguity note) prints beneath the value inside the card, traced.
+          if (t.disclosure !== undefined) {
+            doc.setFontSize(5);
+            doc.setTextColor(T.mut[0], T.mut[1], T.mut[2]);
+            const dLines = doc.splitTextToSize(t.disclosure, cardW - 6) as string[];
+            doc.text(dLines, x + 3, y + cardH - 6.5, { maxWidth: cardW - 6 });
+            doc.setTextColor(T.ink[0], T.ink[1], T.ink[2]);
+            if (trace) trace.drawnFigures[trace.drawnFigures.length - 1]?.push(t.disclosure);
+          }
           if (trace) {
             trace.drawnFigures[trace.drawnFigures.length - 1]?.push(t.value);
             trace.drawnFigures[trace.drawnFigures.length - 1]?.push(t.label.toUpperCase());

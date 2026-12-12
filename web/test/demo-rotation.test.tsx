@@ -282,7 +282,7 @@ describe("v0.6.7 Task D: the realistic demo rotation — the port fixture (Rotte
     expect(titleMetricValue("Target IRR")).toBe("6.00%");
     expect(titleMetricValue("Investment term")).toBe("23 years");
     expect(tileValue("Cost NPV")).toBe("€479 231 370");
-    expect(tileValue("Achieved IRR")).toBe("6.05%");
+    expect(tileValue("Achieved IRR")).toBe("6.00%"); // v0.6.24.1 Task A/B: the solve identity rate, never the 6.05% yearly estimate
     expect(tileValue("Payback")).toBe("13.9 years");
     expect(tileValue("Solved payment")).toBe("€2 843 366");
     expect(tileValue("Collected vs cost")).toBe("€855 907 745 vs €628 250 000");

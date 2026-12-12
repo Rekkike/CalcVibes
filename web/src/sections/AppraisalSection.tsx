@@ -66,6 +66,9 @@ export function AppraisalSection(props: {
           {/* v0.6.24 Task C (W31): the label interpolates the configured rates; the hardcoded 6/6 retired */}
           <dt data-stat="mirr-label">MIRR (finance {a.financeRate}, reinvest {a.reinvestmentRate} as configured)</dt><dd data-stat="mirr">{percentForDisplay(result.mirr)}</dd>
           <TermGloss term="MIRR" />
+          {/* v0.6.24.1 Task B: the headline achieved figure and the disclosed yearly-aggregate secondary */}
+          <dt>Achieved IRR (headline)</dt><dd data-stat="achievedIrr">{result.achievedIrr === null ? "—" : percentForDisplay(result.achievedIrr, 2)}</dd>
+          <dt>Yearly-aggregate IRR estimate (secondary)</dt><dd data-stat="achievedYearlyIrr">{result.achievedYearlyIrr === null ? "—" : percentForDisplay(result.achievedYearlyIrr, 2)}</dd>
           <dt>Goal check (engine)</dt><dd data-stat="goalMet">{result.goalMet ? "Target achieved" : "Target not achieved"}</dd>
         </dl>
       )}

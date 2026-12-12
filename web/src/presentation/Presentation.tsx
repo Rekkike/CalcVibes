@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import type { ModelInputs, ModelResult } from "../../../core/src/types.js";
 import { deckSlides } from "../deck.js";
 import type { ScenarioTargetChart } from "../deck.js";
-import { deckMoneyForDisplay, feeForDisplay, percentTwoForDisplay } from "../engine.js";
+import { deckMoneyForDisplay, feeForDisplay, percentTwoForDisplay, displayedMeetsTarget } from "../engine.js";
 import { yearHeader } from "../state.js";
 import { CompositionDonut, RecoveryBars, CashflowBars, StageReturnsChart, CostWaterfall, LedgerWaterfall, HurdlePlot, ScenarioComparisonBars, GanttChart, FlowCoverage, GridMatrix } from "../charts.js";
 import type { EntryUnit, CurrencyCode } from "../engine.js";
@@ -221,7 +221,7 @@ export function Presentation(props: { inputs: ModelInputs; result: ModelResult |
             )}
             {sl.summaryCharts !== undefined && result !== null && (
               <div data-testid="summary-charts" className="summary-charts">
-                <div data-summary-chart="hurdle"><HurdlePlot target={inputs.targetIrr} achieved={(result.achievedIrr ?? 0) * 100} achievedMissing={result.achievedIrr === null} goalMet={result.goalMet} solved={result.paymentAmount !== null} /></div>
+                <div data-summary-chart="hurdle"><HurdlePlot target={inputs.targetIrr} achieved={(result.achievedIrr ?? 0) * 100} achievedMissing={result.achievedIrr === null} goalMet={displayedMeetsTarget(result, inputs.targetIrr)} solved={result.paymentAmount !== null} /></div>
                 {(() => { const bars = sl.summaryCharts.find((c) => c.kind === "bars"); return bars === undefined ? null : bars.signed === true
                   // v0.6.24 Task G (W35): the deal slide's signed cashflow row renders the per-year net, negative years below the axis
                   ? <div data-summary-chart="bars"><CashflowBars series={bars.data} values={bars.values} forced={bars.forcedLabels} kicker={bars.kicker ?? recoveryKicker} periodNote={bars.periodNote} /></div>

@@ -1,7 +1,7 @@
 import type { ModelInputs, ModelResult, TariffRow, TimelinePhase, TimelineTie } from "../../core/src/types.js";
 import { GANTT_LANE_LABEL_CHARS, layoutGateLabels, layoutLane, layoutMilestoneRows, markerPosition, wrapLabel } from "./ganttLayout.js";
 import type { GanttBarLaid } from "./ganttLayout.js";
-import { moneyForDisplay, percentTwoForDisplay, percentTwoOrDash, dscrTwoForDisplay, deckMoneyForDisplay, deckYearsForDisplay, computeModel, entryToValue, feeForDisplay, unitPriceForDisplay, percentOneForDisplay, roundForDisplay, TERM_GLOSSES } from "./engine.js";
+import { moneyForDisplay, percentTwoForDisplay, percentTwoOrDash, dscrTwoForDisplay, deckMoneyForDisplay, deckYearsForDisplay, computeModel, entryToValue, feeForDisplay, unitPriceForDisplay, percentOneForDisplay, roundForDisplay, displayedMeetsTarget, TERM_GLOSSES } from "./engine.js";
 import type { EntryUnit } from "./engine.js";
 import { scenarioResults } from "../../core/src/scenarios.js";
 import { DECISION_DISCLOSURE, TIMELINE_EVENT_LABELS, availableEngineEvents, composeFlow, composeInvestment, flowSourceKindLabel, flowUseBucketOf, resolveMilestone, programSpanYears, timelineAuthored, timelineOf, timelineWindow, validateTimeline, visibleLanes, yearHeader, yearMonthHeader , deckTitlesOf, FLOW_EQUITY_USE, FLOW_SERVICE_USE } from "./state.js";
@@ -26,6 +26,16 @@ function forcedLabelIndexes(data: { value: number }[]): number[] {
   const forced = new Set<number>([0, n - 1, peakIdx]);
   for (let k = 1; k < n; k++) if (data[k].value > data[k - 1].value) forced.add(k);
   return [...forced].sort((a, b) => a - b);
+}
+
+// v0.6.24.1 Task B: the achieved tile's disclosure — the yearly-aggregate estimate as the
+// disclosed secondary (never the headline) and the shortened ambiguity note on a multi-sign-change
+// vector. Undefined when neither applies.
+function irrTileDisclosure(result: import("../../core/src/types.js").ModelResult): string | undefined {
+  const parts: string[] = [];
+  if (result.achievedYearlyIrr !== null) parts.push(`the yearly-aggregate estimate reads ${percentTwoForDisplay(result.achievedYearlyIrr)}`);
+  if (result.signChanges > 1) parts.push(`the net flow alternates ${result.signChanges} times, so the IRR may not be unique`);
+  return parts.length > 0 ? parts.join("; ") : undefined;
 }
 
 export interface DeckChartSlot {
@@ -415,11 +425,13 @@ export function deckSlides(
     disclosures: [],
     tiles: [
       { label: "Cost NPV", value: money(result.costNpv), rawValue: result.costNpv, disclosure: "at the target rate" },
-      { label: "Achieved IRR", value: percentTwoOrDash(result.achievedIrr), rawValue: result.achievedIrr, tone: result.goalMet ? "ok" : "bad" },
+      // v0.6.24.1 Task B: the green rule — the tone follows the DISPLAYED figure meeting the target;
+      // the tile carries the yearly-aggregate secondary and the shortened ambiguity note.
+      { label: "Achieved IRR", value: percentTwoOrDash(result.achievedIrr), rawValue: result.achievedIrr, tone: displayedMeetsTarget(result, inputs.targetIrr) ? "ok" : "bad", disclosure: irrTileDisclosure(result) },
       { label: "Payback", value: result.paybackYears === null ? "—" : deckYearsForDisplay(result.paybackYears), rawValue: result.paybackYears },
       { label: "Solved payment", value: result.paymentAmount === null ? "—" : fee(result.paymentAmount), rawValue: result.paymentAmount },
       { label: "Collected vs cost", value: `${money(result.totalCollected)} vs ${money(result.totalCost)}`, rawValue: result.totalCollected },
-      { label: "Verdict", value: result.goalMet ? "Target met" : "Target missed", tone: result.goalMet ? "ok" : "bad" },
+      { label: "Verdict", value: result.goalMet ? "Target met" : "Target missed", tone: displayedMeetsTarget(result, inputs.targetIrr) ? "ok" : "bad" },
     ],
     donuts: summaryDonuts,
   });
@@ -654,7 +666,7 @@ export function deckSlides(
     { label: "Total cost", value: money(result.totalCost), rawValue: result.totalCost },
     { label: "Total collected", value: money(result.totalCollected), rawValue: result.totalCollected },
     { label: "Net gain", value: money(result.netGain), tone: result.netGain >= 0 ? "ok" : "bad", rawValue: result.netGain },
-    { label: "Achieved IRR", value: `${percentTwoOrDash(result.achievedIrr)} vs ${percentTwoForDisplay(inputs.targetIrr / 100)} target`, tone: result.goalMet ? "ok" : "bad", rawValue: result.achievedIrr },
+    { label: "Achieved IRR", value: `${percentTwoOrDash(result.achievedIrr)} vs ${percentTwoForDisplay(inputs.targetIrr / 100)} target`, tone: displayedMeetsTarget(result, inputs.targetIrr) ? "ok" : "bad", rawValue: result.achievedIrr, disclosure: irrTileDisclosure(result) },
     { label: "NPV at WACC", value: money(result.npvAtWacc), tone: result.npvAtWacc >= 0 ? "ok" : "bad", rawValue: result.npvAtWacc },
     { label: "Payback (nominal)", value: result.paybackYears === null ? "—" : deckYearsForDisplay(result.paybackYears), rawValue: result.paybackYears },
   ];

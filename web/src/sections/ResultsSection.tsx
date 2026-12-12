@@ -1,5 +1,5 @@
 import type { ModelResult } from "../../../core/src/types.js";
-import { percentForDisplay, roundForDisplay, verdictSentence } from "../engine.js";
+import { displayedMeetsTarget, percentForDisplay, roundForDisplay, verdictSentence } from "../engine.js";
 import { composeBookCollections, composeFacilitySchedules, yearHeader } from "../state.js";
 import { SignedCashflowChart } from "../charts.js";
 import { TermGloss } from "../TermGloss.js";
@@ -17,7 +17,7 @@ export function ResultsSection(props: { result: ModelResult; targetIrr: number; 
   return (
     <section data-testid="results">
       <h2>Results</h2>
-      <div data-testid="answer-band" className={"answer-band " + (result.goalMet ? "tone-ok" : "tone-bad")}>
+      <div data-testid="answer-band" className={"answer-band " + (displayedMeetsTarget(result, targetIrr) ? "tone-ok" : "tone-bad")}>
         <p data-testid="goal-check" className="answer-statement">
           {/* v0.6.24 Task B: the band composes from goalMet and goalBasis via the shared verdict sentence */}
           {verdictSentence(result, targetIrr)}
@@ -29,10 +29,14 @@ export function ResultsSection(props: { result: ModelResult; targetIrr: number; 
         </p>
       </div>
       <div data-testid="kpi-row" className="kpi-row">
-        <div className={"kpi-card " + (result.goalMet ? "tone-ok" : "tone-bad")}>
+        <div className={"kpi-card " + (displayedMeetsTarget(result, targetIrr) ? "tone-ok" : "tone-bad")}>
           <span className="kpi-label">Achieved IRR</span>
           <span className="kpi-value">{result.achievedIrr === null ? "—" : percentForDisplay(result.achievedIrr, 2)}</span>
           <span className="kpi-chip">vs {roundForDisplay(targetIrr, 2)}% target</span>
+          {/* v0.6.24.1 Task B: the yearly-aggregate estimate shows as the disclosed secondary */}
+          {result.achievedYearlyIrr !== null && (
+            <span className="kpi-chip muted" data-testid="yearly-estimate-note">the yearly-aggregate estimate reads {percentForDisplay(result.achievedYearlyIrr, 2)}</span>
+          )}
           <TermGloss term="IRR" />
         </div>
         <div className={"kpi-card " + (result.npvAtWacc >= 0 ? "tone-ok" : "tone-bad")}>

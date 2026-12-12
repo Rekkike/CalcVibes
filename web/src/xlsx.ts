@@ -210,6 +210,7 @@ export async function buildWorkbook(
     ["discountedPaybackYears", result.discountedPaybackYears, "years"],
     ["mirr", result.mirr, "rate"],
     ["achievedIrr", result.achievedIrr, "rate"],
+    ["achievedYearlyIrr", result.achievedYearlyIrr, "rate"],
     ["goalMet", result.goalMet ? "true" : "false", "flag"],
     ["goalBasis", result.goalBasis, "flag"], // v0.6.24 Task A: the audit route carries the new scalar
     ["signChanges", result.signChanges, "count"],
